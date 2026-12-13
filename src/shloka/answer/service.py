@@ -5,6 +5,7 @@ Safety by construction: the model's explanation is shown only if it passes every
 """
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -47,6 +48,18 @@ MAX_CHAT_MESSAGES = 40
 MAX_GUIDE_CHARS = 2000
 CHAT_NEW_VERSES = 3   # best new search results per turn
 CHAT_MAX_VERSES = 6   # new + guidance + verses already under discussion
+
+
+_SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[BG\d+\.\d+\])*["'”’*)]*""")
+
+
+def drop_cut_off_ending(text: str) -> str:
+    """A reply that hit the token limit stops mid-sentence; keep it up to its last full sentence."""
+    text = text.rstrip()
+    ends = list(_SENTENCE_END.finditer(text))
+    if not ends or ends[-1].end() == len(text):
+        return text
+    return text[:ends[-1].end()]
 
 
 class AnswerService:
@@ -197,7 +210,7 @@ class AnswerService:
             if attempt:
                 messages = retry_messages(messages, text, problems, add_cited_verses(text))
             try:
-                text = normalize_citations(self._generator.generate(messages))
+                text = drop_cut_off_ending(normalize_citations(self._generator.generate(messages)))
             except Exception:  # the model server being down must not break answers
                 log.exception("explanation generation failed")
                 return None, "error", ["generation failed"]

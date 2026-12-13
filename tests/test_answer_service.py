@@ -182,3 +182,15 @@ def test_wrong_intent_puts_gitas_verses_first_and_skips_gate():
 def test_ordinary_question_has_no_guidance():
     service = AnswerService(RECORDS, fake_search([("BG2.47", 0.9)]), None)
     assert service.answer("How do I stay calm at work?")["guidance"] is None
+
+
+@pytest.mark.parametrize("text, kept", [
+    ("All done. Fine.", "All done. Fine."),
+    ("Krishna speaks to this [BG2.47]. What do you think?", "Krishna speaks to this [BG2.47]. What do you think?"),
+    ("He said \"act.\" Then the mind", "He said \"act.\""),
+    ("First point [BG2.47]. And then the student was", "First point [BG2.47]."),
+    ("no sentence end at all", "no sentence end at all"),
+])
+def test_cut_off_ending_is_dropped(text, kept):
+    from shloka.answer.service import drop_cut_off_ending
+    assert drop_cut_off_ending(text) == kept
