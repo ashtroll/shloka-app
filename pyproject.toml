@@ -9,6 +9,9 @@ description = "Find Bhagavad Gita verses relevant to a question, with credited t
 requires-python = ">=3.12"
 dependencies = [
     "huggingface_hub>=0.26",
+    "numpy>=1.26",
+    "rank-bm25>=0.2.2",
+    "sentence-transformers>=3.0",
 ]
 
 [project.optional-dependencies]

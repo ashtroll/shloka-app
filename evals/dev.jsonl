@@ -1,0 +1,23 @@
+{"answerable": true, "id": "overthinking-1", "label_status": "draft", "query": "I can't stop overthinking about the future", "relevant": {"BG2.14": 1, "BG2.47": 2, "BG6.26": 1, "BG6.35": 2, "BG6.5": 1, "BG6.6": 1}, "situation": "anxiety"}
+{"answerable": true, "id": "overthinking-2", "label_status": "draft", "query": "How do I stop worrying about things I cannot control?", "relevant": {"BG2.14": 2, "BG2.47": 2, "BG2.48": 1, "BG6.35": 1}, "situation": "anxiety"}
+{"answerable": true, "id": "anger-1", "label_status": "draft", "query": "How do I control my anger?", "relevant": {"BG16.21": 2, "BG2.56": 1, "BG2.62": 2, "BG2.63": 2, "BG3.37": 1}, "situation": "anger"}
+{"answerable": true, "id": "anger-2", "label_status": "draft", "query": "Why does anger make people act irrationally?", "relevant": {"BG2.62": 2, "BG2.63": 2, "BG3.37": 1}, "situation": "anger"}
+{"answerable": true, "id": "duty-1", "label_status": "draft", "query": "Should I follow my passion or my responsibilities?", "relevant": {"BG18.47": 2, "BG2.31": 1, "BG3.35": 2}, "situation": "duty vs desire"}
+{"answerable": true, "id": "duty-2", "label_status": "draft", "query": "Should I give up my responsibilities when life becomes difficult?", "relevant": {"BG18.47": 1, "BG2.3": 2, "BG2.31": 1, "BG3.35": 1, "BG3.8": 2}, "situation": "duty vs desire"}
+{"answerable": true, "id": "failure-1", "label_status": "draft", "query": "I failed my exam and feel worthless", "relevant": {"BG2.14": 1, "BG2.38": 1, "BG2.47": 2, "BG2.48": 2, "BG6.5": 1}, "situation": "failure"}
+{"answerable": true, "id": "failure-2", "label_status": "draft", "query": "How do I stay calm whether I succeed or fail?", "relevant": {"BG2.14": 1, "BG2.38": 2, "BG2.48": 2, "BG2.56": 1}, "situation": "failure"}
+{"answerable": true, "id": "despair-1", "label_status": "draft", "query": "I have no strength left to keep going", "relevant": {"BG2.3": 2, "BG6.5": 2}, "situation": "despair"}
+{"answerable": true, "id": "grief-1", "label_status": "draft", "query": "My father died, how do I cope with the grief?", "relevant": {"BG2.11": 2, "BG2.13": 1, "BG2.20": 2, "BG2.22": 2, "BG2.27": 2}, "situation": "grief"}
+{"answerable": true, "id": "grief-2", "label_status": "draft", "query": "What happens to the soul after death?", "relevant": {"BG2.13": 2, "BG2.20": 2, "BG2.22": 2, "BG2.27": 1}, "situation": "grief"}
+{"answerable": true, "id": "attachment-1", "label_status": "draft", "query": "How can I work hard without becoming obsessed with success?", "relevant": {"BG2.47": 2, "BG2.48": 1, "BG2.71": 1, "BG3.19": 2, "BG5.10": 1}, "situation": "attachment to results"}
+{"answerable": true, "id": "focus-1", "label_status": "draft", "query": "My mind keeps wandering when I study", "relevant": {"BG6.26": 2, "BG6.35": 2, "BG6.6": 1}, "situation": "focus"}
+{"answerable": true, "id": "focus-2", "label_status": "draft", "query": "How can I discipline my restless mind?", "relevant": {"BG6.26": 2, "BG6.35": 2, "BG6.5": 1, "BG6.6": 1}, "situation": "focus"}
+{"answerable": true, "id": "work-1", "label_status": "draft", "query": "Work stress is crushing me", "relevant": {"BG2.14": 1, "BG2.47": 1, "BG2.48": 1, "BG2.50": 1, "BG3.19": 1}, "situation": "work stress"}
+{"answerable": true, "id": "conflict-1", "label_status": "draft", "query": "How do I deal with people who hurt me?", "relevant": {"BG12.13": 2, "BG2.14": 1, "BG2.56": 1, "BG6.9": 1}, "situation": "relationships"}
+{"answerable": true, "id": "fear-1", "label_status": "draft", "query": "I'm scared all the time", "relevant": {"BG18.66": 2, "BG2.40": 2, "BG2.56": 1}, "situation": "fear"}
+{"answerable": true, "id": "desire-1", "label_status": "draft", "query": "I can't control my cravings", "relevant": {"BG2.58": 2, "BG2.60": 1, "BG2.62": 1, "BG3.37": 1, "BG6.17": 1}, "situation": "addiction and desire"}
+{"answerable": true, "id": "lonely-1", "label_status": "draft", "query": "I feel completely alone", "relevant": {"BG6.30": 2, "BG9.29": 1}, "situation": "loneliness"}
+{"answerable": true, "id": "purpose-1", "label_status": "draft", "query": "What is the purpose of my life?", "relevant": {"BG18.46": 2, "BG18.47": 1, "BG3.35": 1}, "situation": "purpose"}
+{"answerable": false, "id": "none-1", "label_status": "draft", "query": "Which smartphone should I buy?", "relevant": {}, "situation": "out of scope"}
+{"answerable": false, "id": "none-2", "label_status": "draft", "query": "How do I file my income tax return?", "relevant": {}, "situation": "out of scope"}
+{"answerable": false, "id": "none-3", "label_status": "draft", "query": "What is the capital of France?", "relevant": {}, "situation": "out of scope"}

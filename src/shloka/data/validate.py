@@ -105,6 +105,7 @@ _TEXT_SCHEMA = {
     "text": str,
     "is_placeholder": bool,
     "license_status": str,
+    "qu_repairs": int,
 }
 
 
@@ -163,4 +164,6 @@ def summarize_clean_records(records: list[dict]) -> dict[str, int]:
         "texts_unknown_kind": sum(t["kind"] == "unknown" for t in all_texts),
         "texts_restricted": sum(t["license_status"] == RESTRICTED for t in all_texts),
         "texts_cleared": sum(t["license_status"] == CLEARED for t in all_texts),
+        "texts_with_qu_repairs": sum(t["qu_repairs"] > 0 for t in all_texts),
+        "words_qu_repaired": sum(t["qu_repairs"] for t in all_texts),
     }

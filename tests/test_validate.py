@@ -25,7 +25,7 @@ def clean(verse_id="BG1.1", chapter=1, verse=1):
         "texts": [{
             "contributor_key": "siva", "author": "Swami Sivananda", "field_type": "et",
             "kind": "translation", "language": "en", "text": "1.1 Dhritarashtra said",
-            "is_placeholder": False, "license_status": "unverified",
+            "is_placeholder": False, "license_status": "unverified", "qu_repairs": 0,
         }],
         "provenance": {"dataset_id": "x"},
     }
