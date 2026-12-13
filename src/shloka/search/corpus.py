@@ -52,3 +52,26 @@ def build_translation_documents(records: list[dict], language: str = "en") -> li
         parts = _usable_translations(record, language) or [record["sanskrit"]]
         documents.extend(SearchDocument(record["verse_id"], text) for text in parts)
     return documents
+
+
+def load_situations(path) -> dict[str, list[str]]:
+    """Read generated situation lines (scripts/expand_documents.py): verse id -> lines.
+    Returns {} if the file doesn't exist yet."""
+    import json
+    from pathlib import Path
+
+    path = Path(path)
+    if not path.exists():
+        return {}
+    situations = {}
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            if "verse_id" in row:
+                situations[row["verse_id"]] = row["situations"]
+    return situations
+
+
+def build_situation_documents(situations: dict[str, list[str]]) -> list[SearchDocument]:
+    """One document per situation line. Search keys only: never shown to users."""
+    return [SearchDocument(v, line) for v, lines in sorted(situations.items()) for line in lines]
