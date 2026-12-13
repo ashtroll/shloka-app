@@ -5,6 +5,7 @@ Settings (environment variables):
   SHLOKA_MIN_SCORE     evidence-gate threshold (default: AnswerSettings.min_score)
   SHLOKA_GENERATOR     none | local | openai   (default: none -> verses only, no explanation)
   SHLOKA_MODEL         model name (local: HF id; openai: served model name)
+  SHLOKA_4BIT          1 = load the local model in 4-bit (needs bitsandbytes; fits a 6 GB GPU)
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
@@ -33,7 +34,8 @@ def build_generator(kind: str):
     if kind == "none":
         return None
     if kind == "local":
-        return LocalTransformersGenerator(os.environ.get("SHLOKA_MODEL", DEFAULT_LOCAL_MODEL))
+        return LocalTransformersGenerator(os.environ.get("SHLOKA_MODEL", DEFAULT_LOCAL_MODEL),
+                                          load_in_4bit=os.environ.get("SHLOKA_4BIT") == "1")
     if kind == "openai":
         return OpenAICompatibleGenerator(os.environ["SHLOKA_LLM_URL"], os.environ["SHLOKA_MODEL"])
     raise ValueError(f"unknown SHLOKA_GENERATOR {kind!r}")

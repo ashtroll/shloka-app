@@ -83,6 +83,12 @@ _DENIAL = re.compile(
     r"\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,2}?(?:say|says|said|teach|teaches|taught|tell|tells|mean|means|"
     r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b",
     re.IGNORECASE)
+# "He says..." right after a sentence about Krishna is the same claim with a pronoun.
+_PRONOUN_CLAIM = re.compile(
+    r"\bhe\b[^.?!]{0,40}?\b(says?|said|teach(es)?|taught|tells?|told|warns?|describes?|explains?|calls?|"
+    r"shows?|states?|means?|promises?)\b",
+    re.IGNORECASE)
+_KRISHNA = re.compile(r"\b(krishna|kṛṣṇa|the lord)\b", re.IGNORECASE)
 _CITATION_DOT = re.compile(r"\[(BG\d+)\.(\d+)\]")
 _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
@@ -95,11 +101,14 @@ def uncited_claims(answer: str) -> list[str]:
     masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
     masked = re.sub(r"([.?!])\s*((?:\[BG\d+:\d+\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
     found = []
+    previous = ""
     for sentence in _SENTENCE.findall(masked):
         text = sentence.strip()
-        if (_SCRIPTURE_CLAIM.search(text) and "[BG" not in text and not text.endswith("?")
-                and not _DENIAL.search(text)):
+        claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
+        if claim and "[BG" not in text and not text.endswith("?") and not _DENIAL.search(text):
             found.append(text)
+        if text:
+            previous = text
     return found
 
 

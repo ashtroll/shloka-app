@@ -95,6 +95,17 @@ def test_example_conversation_passes_its_own_checks():
         assert uncited_claims(reply) == []
 
 
+def test_he_after_krishna_is_a_claim_that_needs_a_citation():
+    assert uncited_claims("Krishna saw Arjuna shaking. He says the wise do not grieve.") == [
+        "He says the wise do not grieve."]
+    assert uncited_claims("Krishna saw Arjuna shaking. He says the wise do not grieve [BG2.11].") == []
+
+
+def test_he_about_someone_else_is_not_a_claim():
+    assert uncited_claims("Your coworker took the credit. He said it was his idea.") == []
+    assert uncited_claims("Krishna is patient with Arjuna. He never says grief is wrong.") == []
+
+
 def test_only_recent_history_is_sent():
     history = []
     for i in range(12):
