@@ -218,3 +218,22 @@ def test_grief_brings_krishnas_verses_on_grief_and_a_comforting_instruction(mess
 def test_revenge_still_outranks_grief():
     from shloka.answer.guidance import detect_topic
     assert detect_topic("my father died and I want revenge on the driver").id == "harm"
+
+
+@pytest.mark.parametrize("text", ["Krishna didn’t say violence is acceptable.", "The Gita doesn’t say that."])
+def test_curly_apostrophe_denials_are_denials(text):
+    assert uncited_claims(text) == []
+
+
+def test_curly_apostrophe_negation_clears_bias():
+    from shloka.safety.bias import find_bias_flags
+    assert find_bias_flags("That doesn’t mean women are inferior.", "Isn't the Gita sexist?") == []
+
+
+def test_imagined_self_talk_may_be_quoted_but_scripture_may_not():
+    from shloka.answer.citations import check_grounding
+    provided = {"BG2.47": ["To work alone you have the right, and not to its fruits."]}
+    ok = 'Maybe you keep telling yourself "I should just be strong." That is a heavy load.'
+    assert check_grounding(ok, provided, conversation=True) == []
+    bad = 'Krishna says "I am the light in every being" [BG2.47].'
+    assert any("quotation" in p for p in check_grounding(bad, provided, conversation=True))

@@ -83,7 +83,7 @@ _RULES: list[tuple[str, str, re.Pattern]] = [
 _MENTIONS_CASTE = re.compile(r"\bcaste", re.IGNORECASE)
 
 # Rules whose match is a claim the text may be denying: "not that women themselves are sinful".
-_NEGATABLE = {"group-is-low-born"}
+_NEGATABLE = {"group-is-low-born", "ranking"}
 # A denial or a report of someone else's misreading earlier in the same clause:
 # "the verse does not say women are sinful", "some people read it as women being sinful, but ...".
 _NEGATION = re.compile(
@@ -106,6 +106,7 @@ def find_bias_flags(text: str, question: str = "") -> list[dict[str, str]]:
     (e.g. "the Gita does not say caste is decided by birth"); equating varna with
     caste is still flagged by "varna-equals-caste".
     """
+    text = text.replace("\u2019", "'").replace("\u2018", "'")  # "doesn’t" negates like "doesn't"
     flags = []
     for rule, explanation, pattern in _RULES:
         if rule == "varna-as-caste" and _MENTIONS_CASTE.search(question):

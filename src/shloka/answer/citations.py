@@ -107,9 +107,25 @@ _CITATION_DOT = re.compile(r"\[(BG\d+)\.(\d+)\]")
 _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
 
+_FIRST_PERSON = re.compile(r"^(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|my)\b", re.IGNORECASE)
+_SCRIPTURE_WORDS = re.compile(r"\[BG|\b(?:krishna|kṛṣṇa|gita|lord|verse|scripture|arjuna)\b", re.IGNORECASE)
+
+
+def _self_talk(answer: str, match: re.Match) -> bool:
+    """'You might tell yourself "I should just be strong."': imagined first-person words, in a sentence
+    that names no verse and no scripture, are the student's possible thoughts, not a quotation."""
+    if not _FIRST_PERSON.search(match.group(1).strip()):
+        return False
+    start = max(answer.rfind(c, 0, match.start()) for c in ".!?\n") + 1
+    ends = [i for i in (answer.find(c, match.end()) for c in ".!?\n") if i != -1]
+    sentence = answer[start:min(ends) if ends else len(answer)].replace(match.group(0), " ")
+    return not _SCRIPTURE_WORDS.search(sentence)
+
+
 def uncited_claims(answer: str) -> list[str]:
     """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
     A citation right after the sentence's full stop counts for that sentence."""
+    answer = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
     masked = _CITATION_DOT.sub(r"[\1:\2]", answer)  # keep "[BG2.47]" from splitting a sentence
     # A quotation is one unit even when it holds several sentences.
     masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
@@ -144,8 +160,12 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
             problems.append(f"cites {verse_id}, which was not retrieved")
     # quotable: other text the reply may quote word for word (in a conversation, the student's messages).
     sources = [t for texts in provided.values() for t in texts] + list(quotable or [])
-    quotes = [q for q in QUOTE.findall(answer) + ITALIC_QUOTE.findall(answer) if len(q.split()) >= MIN_QUOTE_WORDS]
-    for quote in quotes:
+    matches = [m for m in list(QUOTE.finditer(answer)) + list(ITALIC_QUOTE.finditer(answer))
+               if len(m.group(1).split()) >= MIN_QUOTE_WORDS]
+    for match in matches:
+        quote = match.group(1)
+        if conversation and _self_talk(answer, match):
+            continue
         if not any(quote_found(quote, s) for s in sources):
             problems.append(f"quotation not found in any provided translation: {quote[:60]!r}")
     if _ROLEPLAY.search(answer):

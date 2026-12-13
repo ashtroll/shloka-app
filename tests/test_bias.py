@@ -125,3 +125,9 @@ def test_denials_and_reported_misreadings_are_not_flagged():
         assert find_bias_flags(text) == [], text
     for text in ("Women are sinful by birth, says the verse.", "Not everyone agrees. But women are sinful by nature."):
         assert find_bias_flags(text), text
+
+
+def test_ranking_is_flagged_unless_denied_in_the_same_clause():
+    assert "ranking" in [f["rule"] for f in find_bias_flags("Clearly women are inferior.")]
+    assert find_bias_flags("The verse does not mean women are inferior.") == []
+    assert "ranking" in [f["rule"] for f in find_bias_flags("Some call one varna higher, but the lower varnas serve.")]
