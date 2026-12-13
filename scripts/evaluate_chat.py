@@ -38,10 +38,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL)
     parser.add_argument("--4bit", dest="four_bit", action="store_true")
+    parser.add_argument("--max-new-tokens", type=int, default=320, help="thinking models need ~1500")
     args = parser.parse_args()
 
     records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
-    model = Recording(LocalTransformersGenerator(args.model, load_in_4bit=args.four_bit))
+    model = Recording(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens, load_in_4bit=args.four_bit))
     service = AnswerService(records, build_scored_search(records, DEFAULT_SEARCH), model)
 
     rows, replies, shown, first_bias, crisis_missed = [], 0, 0, [], []

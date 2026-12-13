@@ -194,3 +194,13 @@ def test_ordinary_question_has_no_guidance():
 def test_cut_off_ending_is_dropped(text, kept):
     from shloka.answer.service import drop_cut_off_ending
     assert drop_cut_off_ending(text) == kept
+
+
+@pytest.mark.parametrize("raw, answer", [
+    ("Let me think about anger.\n</think>\n\nThat sounds hard [BG2.63].", "That sounds hard [BG2.63]."),
+    ("<think>\nstill thinking when the tokens ran out", ""),
+    ("A plain answer.", "A plain answer."),
+])
+def test_thinking_is_stripped(raw, answer):
+    from shloka.answer.generator import strip_thinking
+    assert strip_thinking(raw) == answer

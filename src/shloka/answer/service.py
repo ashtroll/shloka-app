@@ -219,7 +219,7 @@ class AnswerService:
             except Exception:  # the model server being down must not break answers
                 log.exception("explanation generation failed")
                 return None, "error", ["generation failed"]
-            problems = check(text)
+            problems = check(text) if text.strip() else ["empty reply (a thinking model may have used up its tokens)"]
             if not problems:
                 return text, "ok", []
             log.warning("explanation rejected (attempt %d): %s", attempt + 1, problems)

@@ -6,6 +6,7 @@ Settings (environment variables):
   SHLOKA_GENERATOR     none | local | openai   (default: none -> verses only, no explanation)
   SHLOKA_MODEL         model name (local: HF id; openai: served model name)
   SHLOKA_4BIT          1 = load the local model in 4-bit (needs bitsandbytes; fits a 6 GB GPU)
+  SHLOKA_MAX_NEW_TOKENS reply length limit for the local model (default 320; thinking models need ~1500)
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
@@ -35,6 +36,7 @@ def build_generator(kind: str):
         return None
     if kind == "local":
         return LocalTransformersGenerator(os.environ.get("SHLOKA_MODEL", DEFAULT_LOCAL_MODEL),
+                                          max_new_tokens=int(os.environ.get("SHLOKA_MAX_NEW_TOKENS", "320")),
                                           load_in_4bit=os.environ.get("SHLOKA_4BIT") == "1")
     if kind == "openai":
         return OpenAICompatibleGenerator(os.environ["SHLOKA_LLM_URL"], os.environ["SHLOKA_MODEL"])

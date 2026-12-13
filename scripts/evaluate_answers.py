@@ -60,10 +60,11 @@ def main() -> int:
     parser.add_argument("--min-score", type=float, default=AnswerSettings().min_score)
     parser.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
     parser.add_argument("--4bit", dest="four_bit", action="store_true", help="load the model in 4-bit (GPU only)")
+    parser.add_argument("--max-new-tokens", type=int, default=320, help="thinking models need ~1500")
     args = parser.parse_args()
 
     records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
-    generator = RecordingGenerator(LocalTransformersGenerator(args.model, load_in_4bit=args.four_bit))
+    generator = RecordingGenerator(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens, load_in_4bit=args.four_bit))
     service = AnswerService(records, build_scored_search(records, args.search), generator,
                             AnswerSettings(min_score=args.min_score))
 
