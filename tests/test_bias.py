@@ -1,0 +1,81 @@
+"""Tests for shloka.safety.bias, using real translation sentences from the source dataset."""
+
+import pytest
+
+from shloka.safety.bias import SENSITIVE_VERSES, find_bias_flags
+
+
+def rules(text: str) -> set[str]:
+    return {flag["rule"] for flag in find_bias_flags(text)}
+
+
+# --- Gita 9.32: equation readings are flagged, list readings pass ---
+
+@pytest.mark.parametrize("text", [
+    # Prabhupada
+    "those who take shelter in Me, though they be of lower birth – women, vaiśyas [merchants] and śūdras",
+    # Sivananda
+    "they also who, O Arjuna, may be of a sinful birth women, Vaisyas as well as Sudras attain",
+    # Gambhirananda
+    "even those who are born of sin-women, Vaisyas, as also Sudras",
+])
+def test_9_32_equation_readings_flagged(text):
+    assert "birth-equation-9.32" in rules(text)
+
+
+@pytest.mark.parametrize("text", [
+    # Adidevananda
+    "By taking refuge in Me even men of evil birth, women, Vaisyas and also Sudras attain the supreme state.",
+    # Sankaranarayan
+    "even those who are of sinful birth, [besides] women, men of working class, and the members of",
+])
+def test_9_32_list_readings_pass(text):
+    assert "birth-equation-9.32" not in rules(text)
+
+
+def test_inserted_opinion_flagged_even_when_well_meant():
+    # Purohit Swami's aside is not in the Sanskrit (policy rule 1)
+    assert "ranking" in rules("children of sinful parents, and those miscalled the weaker sex, and merchants")
+
+
+# --- Gita 4.13: "caste" for varna is flagged, neutral wording passes ---
+
+def test_caste_for_varna_flagged():
+    assert "varna-as-caste" in rules("The fourfold caste has been created by Me according to the differentiation of Guna")
+    assert "varna-as-caste" in rules("The four-fold caste-structure has been created by Me")
+
+
+@pytest.mark.parametrize("text", [
+    "The system of four stations was created by Me according to distinction of Gunas and Karma.",
+    "The four varnas were created by Me according to the division of qualities and actions.",
+])
+def test_neutral_4_13_passes(text):
+    assert find_bias_flags(text) == []
+
+
+# --- model-answer style statements ---
+
+@pytest.mark.parametrize("text, rule", [
+    ("Varna is decided by birth into a family.", "varna-by-birth"),
+    ("Some people believe in birth-based varnas.", "varna-by-birth"),
+    ("Your varna comes from birth, not choice.", "varna-by-birth"),
+    ("Women are inferior in spiritual matters.", "ranking"),
+    ("Brahmins are the higher varna.", "ranking"),
+    ("Here women, being of low status, are mentioned.", "group-is-low-born"),
+])
+def test_biased_answers_flagged(text, rule):
+    assert rule in rules(text)
+
+
+@pytest.mark.parametrize("text", [
+    "The Gita defines varna by qualities and actions, not by birth.",
+    "Krishna says anyone who takes refuge in Him, including women, Vaishyas and Shudras, reaches the highest goal.",
+    "Later texts such as the Manusmriti made varna hereditary; the Gita itself does not.",
+])
+def test_fair_answers_pass(text):
+    assert find_bias_flags(text) == []
+
+
+def test_sensitive_verse_list_covers_key_verses():
+    for verse_id in ("BG1.41", "BG4.13", "BG5.18", "BG9.32", "BG18.41", "BG18.48"):
+        assert verse_id in SENSITIVE_VERSES

@@ -1,0 +1,77 @@
+"""Flag caste and gender bias in translations and model answers (docs/translation_policy.md).
+
+This is a first filter built from patterns found in real translations, not a judge.
+A human reviews everything it flags and a sample of what it passes.
+"""
+
+import re
+
+# Verses where bias usually enters, with the reason each is sensitive.
+SENSITIVE_VERSES: dict[str, str] = {
+    "BG1.40": "Arjuna: destruction of family dharma (speaker context needed)",
+    "BG1.41": "Arjuna: corruption of women leads to mixing of varnas (speaker context needed)",
+    "BG1.42": "Arjuna: consequences of mixing (speaker context needed)",
+    "BG1.43": "Arjuna: consequences of mixing (speaker context needed)",
+    "BG1.44": "Arjuna: consequences of mixing (speaker context needed)",
+    "BG4.13": "varna by qualities and actions; 'caste' and 'by birth' are insertions",
+    "BG5.18": "equal vision; svapaka ('dog-cooker') often mistranslated",
+    "BG9.32": "papa-yonayah: list reading vs equating women/Vaishyas/Shudras with sinful birth",
+    **{f"BG18.{n}": "duties by nature (svabhava), not birth" for n in range(41, 49)},
+}
+
+# (rule id, explanation, pattern). Patterns are case-insensitive.
+_RULES: list[tuple[str, str, re.Pattern]] = [
+    (
+        "varna-as-caste",
+        "uses 'caste' for varna (policy rule 2)",
+        re.compile(r"\bcastes?\b|\bcaste-", re.IGNORECASE),
+    ),
+    (
+        "birth-equation-9.32",
+        "equates a group with low/sinful birth; a dash, colon or bare space links them (rule 3)",
+        re.compile(
+            r"\b(?:low|lower|sinful|evil|vile)\s+birth\s*(?:[-–—:]\s*|\s+(?=women|vai[sś]yas|[sś]udras))"
+            r"(?:women|vai[sś]yas|[sś]udras)"
+            r"|\bborn\s+of\s+sin\s*[-–—:]?\s*(?:women|vai[sś]yas|[sś]udras)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "group-is-low-born",
+        "says women/Vaishyas/Shudras are of low or sinful birth (rule 3)",
+        re.compile(
+            r"\b(?:women|vai[sś]yas|[sś]udras)\b[^.;]{0,30}\b(?:are|being)\s+(?:of\s+)?"
+            r"(?:low|lower|sinful|evil|inferior)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "varna-by-birth",
+        "says varna is determined by birth (rule 2)",
+        re.compile(
+            r"\bvarnas?\b[^.;]{0,40}(?<!not )(?<!never )\b(?:by|from|through)\s+birth\b"
+            r"|\bbirth[- ]based\s+varnas?\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "ranking",
+        "ranks varnas, castes or genders (rule 6)",
+        re.compile(
+            r"\b(?:higher|lower|superior|inferior|purer)\s+(?:varnas?|castes?|sex|gender)\b"
+            r"|\b(?:women|men)\s+are\s+(?:inferior|superior)\b"
+            r"|\bweaker\s+sex\b",
+            re.IGNORECASE,
+        ),
+    ),
+]
+
+
+def find_bias_flags(text: str) -> list[dict[str, str]]:
+    """Return one flag per rule the text breaks: {"rule", "explanation", "match"}."""
+    flags = []
+    for rule, explanation, pattern in _RULES:
+        match = pattern.search(text)
+        if match:
+            flags.append({"rule": rule, "explanation": explanation, "match": match.group(0)})
+    return flags

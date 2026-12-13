@@ -4,6 +4,8 @@ Find verses from Hindu scripture that speak to a question about your life, with 
 Sanskrit text, transliteration and credited translations. Starting with the Bhagavad Gita.
 
 Answers are grounded in retrieved verses only; the product never invents scripture.
+Translations and explanations follow a public [translation policy](docs/translation_policy.md):
+no caste or gender bias added to the text, and no verses softened or removed.
 
 ## Status
 
@@ -21,6 +23,9 @@ pip install -e ".[dev]"
 pytest                        # offline unit tests
 python scripts/build_dataset.py
 ```
+
+`python scripts/audit_translations.py` then checks every English translation on the
+verses where caste and gender bias usually enters.
 
 The build downloads a pinned revision of the source dataset, validates it, cleans it
 and writes `data/processed/gita_v1.jsonl` plus `manifest.json`. Running it twice gives
