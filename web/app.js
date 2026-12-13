@@ -1,6 +1,7 @@
 // Shloka web client: a conversation with the guide. Talks to the API in docs/api.md.
 // All text is inserted with textContent (never innerHTML): replies and verses are data, not markup.
-// The conversation lives only in this page; nothing is stored on the server or in the browser.
+// The conversation lives only in this page; nothing you write is stored on the server or in the browser
+// (the browser keeps only the light/dark theme choice).
 
 const $ = (sel) => document.querySelector(sel);
 const composer = $("#composer");
@@ -390,6 +391,22 @@ async function loadDaily() {
     $("#daily").hidden = true;
   }
 }
+
+// --- theme: device -> light -> dark -> device. Only this preference is kept in the browser. ---
+
+const THEMES = ["device", "light", "dark"];
+function currentTheme() {
+  const t = document.documentElement.dataset.theme;
+  return t === "light" || t === "dark" ? t : "device";
+}
+function applyTheme(theme) {
+  if (theme === "device") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  try { theme === "device" ? localStorage.removeItem("shloka-theme") : localStorage.setItem("shloka-theme", theme); } catch {}
+  $("#theme-label").textContent = `Theme: ${theme}`;
+}
+$("#theme-toggle").addEventListener("click", () => applyTheme(THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]));
+$("#theme-label").textContent = `Theme: ${currentTheme()}`;
 
 updateComposer();
 loadDaily();

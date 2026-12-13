@@ -1,6 +1,71 @@
-/* Chat layout for the main page (index.html). Shared tokens, verse and topic-page styles stay in
-   styles.css. Familiar chat structure (sidebar, thread, composer pinned at the bottom), in Shloka's
-   own palette: indigo ink on cool paper, peacock for actions, gold only on verse markers. */
+/* Chat page theme: a clean chat-app look (white canvas, light grey sidebar, sans-serif interface),
+   with a dark mode that follows the device or the toggle in the sidebar. Sanskrit keeps its
+   Devanagari face and the gold verse marker. Shared verse and topic-page styles stay in styles.css. */
+
+body.app {
+  --paper: #ffffff;
+  --leaf: #f7f7f8;
+  --ink: #1a1a1a;
+  --ink-soft: #5f5f5f;
+  --line: #e3e3e3;
+  --peacock: #0f6e6e;        /* links */
+  --peacock-dark: #0a5252;
+  --gold: #886620;
+  --alert: #a12626;
+  --bubble: #f0f0f0;
+  --chip: #eef3f3;
+  --button: #1a1a1a;
+  --button-ink: #ffffff;
+  --shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+  --scrim: rgba(0, 0, 0, 0.4);
+  --ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] body.app {
+  --paper: #212121;
+  --leaf: #181818;
+  --ink: #ececec;
+  --ink-soft: #b0b0b0;
+  --line: #3a3a3a;
+  --peacock: #7fd1c9;
+  --peacock-dark: #a8e3dd;
+  --gold: #d9b45a;
+  --alert: #ff9a9a;
+  --bubble: #303030;
+  --chip: #2c3a39;
+  --button: #ececec;
+  --button-ink: #1a1a1a;
+  --shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  --scrim: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.app {
+    --paper: #212121;
+    --leaf: #181818;
+    --ink: #ececec;
+    --ink-soft: #b0b0b0;
+    --line: #3a3a3a;
+    --peacock: #7fd1c9;
+    --peacock-dark: #a8e3dd;
+    --gold: #d9b45a;
+    --alert: #ff9a9a;
+    --bubble: #303030;
+    --chip: #2c3a39;
+    --button: #ececec;
+    --button-ink: #1a1a1a;
+    --shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+    --scrim: rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+
+body.app { font-family: var(--ui); font-size: 1rem; line-height: 1.6; background: var(--paper); color: var(--ink); }
+body.app .welcome h1 { font-family: var(--ui); font-weight: 600; font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.01em; text-align: center; }
+body.app .welcome .lede { text-align: center; margin-inline: auto; }
+body.app .translation, body.app .transliteration { font-family: var(--serif); }
+body.app .crisis { background: var(--leaf); }
+body.app textarea { background: transparent; color: var(--ink); border: 0; }
 
 body.app { height: 100dvh; overflow: hidden; }
 
@@ -27,7 +92,7 @@ body.app { height: 100dvh; overflow: hidden; }
   color: var(--ink);
   font-weight: 600;
 }
-.new-chat:hover { border-color: var(--peacock); color: var(--peacock); }
+.new-chat:hover { background: var(--bubble); }
 .side-section h2 { font-size: var(--step--1); font-weight: 600; color: var(--ink-soft); margin: 0 0 0.4rem; padding-inline: 0.5rem; }
 .side-section ul { list-style: none; margin: 0; padding: 0; }
 .side-section a {
@@ -38,7 +103,7 @@ body.app { height: 100dvh; overflow: hidden; }
   text-decoration: none;
   font-size: 0.95rem;
 }
-.side-section a:hover { background: var(--paper); color: var(--peacock); }
+.side-section a:hover { background: var(--bubble); }
 .side-note { margin-top: auto; font-size: 0.8rem; line-height: 1.5; color: var(--ink-soft); padding-inline: 0.5rem; }
 
 .backdrop { display: none; }
@@ -72,7 +137,7 @@ body.app main.chat {
   font-size: 0.95rem;
   line-height: 1.4;
 }
-.starter:hover { border-color: var(--peacock); }
+.starter:hover { background: var(--bubble); }
 .daily-card { border-top: 1px solid var(--line); padding-top: 1.25rem; }
 .daily-card h2 { font-size: var(--step--1); font-weight: 600; color: var(--ink-soft); margin: 0; }
 .daily-card .verse { padding-top: 0.75rem; }
@@ -82,7 +147,7 @@ body.app main.chat {
 .msg.user { display: flex; justify-content: flex-end; }
 .msg.user .bubble {
   max-width: 80%;
-  background: #dde3ea;
+  background: var(--bubble);
   border-radius: 18px 18px 4px 18px;
   padding: 0.6rem 1rem;
   white-space: pre-wrap;
@@ -92,8 +157,8 @@ body.app main.chat {
 .avatar {
   width: 2rem; height: 2rem;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--button);
+  color: var(--button-ink);
   display: grid; place-items: center;
   font-family: var(--sanskrit);
   font-size: 1rem;
@@ -104,7 +169,7 @@ body.app main.chat {
 .reply-text p:last-child { margin-bottom: 0; }
 a.cite {
   display: inline-block;
-  background: #e2ecec;
+  background: var(--chip);
   color: var(--peacock-dark);
   border-radius: 999px;
   padding: 0 0.5rem;
@@ -112,7 +177,7 @@ a.cite {
   text-decoration: none;
   white-space: nowrap;
 }
-a.cite:hover { background: var(--peacock); color: #fff; }
+a.cite:hover { background: var(--peacock); color: var(--paper); }
 .turn-heading { font-weight: 600; margin: 0 0 0.5rem; }
 .msg .help-note { margin: 0 0 0.75rem; }
 
@@ -151,9 +216,9 @@ a.cite:hover { background: var(--peacock); color: #fff; }
   border: 1px solid var(--line);
   border-radius: 22px;
   padding: 0.45rem 0.45rem 0.45rem 1rem;
-  box-shadow: 0 1px 3px rgba(27, 35, 64, 0.08);
+  box-shadow: var(--shadow);
 }
-.composer-box:focus-within { border-color: var(--peacock); }
+.composer-box:focus-within { border-color: var(--ink-soft); }
 .composer textarea {
   flex: 1;
   border: 0;
@@ -171,11 +236,11 @@ a.cite:hover { background: var(--peacock); color: #fff; }
   width: 2.4rem; height: 2.4rem;
   border-radius: 50%;
   border: 0;
-  background: var(--peacock);
-  color: #fff;
+  background: var(--button);
+  color: var(--button-ink);
   display: grid; place-items: center;
 }
-.send:hover { background: var(--peacock-dark); }
+.send:hover { opacity: 0.85; }
 .send:disabled { background: var(--line); color: var(--ink-soft); cursor: not-allowed; }
 .composer-note { width: min(100%, 46rem); margin: 0.4rem auto 0; font-size: 0.75rem; color: var(--ink-soft); text-align: center; }
 .composer-note #count:not(:empty) { margin-right: 0.5rem; color: var(--alert); }
@@ -197,7 +262,7 @@ a.cite:hover { background: var(--peacock); color: #fff; }
   background: var(--paper);
   color: var(--ink);
 }
-.verse-dialog::backdrop { background: rgba(27, 35, 64, 0.45); }
+.verse-dialog::backdrop { background: var(--scrim); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--paper); padding-top: 0.75rem; }
 .dialog-head h2 { font-size: var(--step-1); margin: 0; }
 
@@ -210,8 +275,8 @@ a.cite:hover { background: var(--peacock); color: #fff; }
     transform: translateX(-100%);
     visibility: hidden;
   }
-  .sidebar.open { transform: none; visibility: visible; box-shadow: 0 0 24px rgba(27, 35, 64, 0.25); }
-  .backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 10; background: rgba(27, 35, 64, 0.35); }
+  .sidebar.open { transform: none; visibility: visible; box-shadow: var(--shadow); }
+  .backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 10; background: var(--scrim); }
   .topbar {
     display: flex; justify-content: space-between; align-items: center;
     padding: 0.4rem 0.5rem;
@@ -228,3 +293,12 @@ a.cite:hover { background: var(--peacock); color: #fff; }
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
   .sidebar { transition: transform 0.2s ease, visibility 0.2s; }
 }
+
+/* Theme toggle (sidebar) */
+.theme-toggle {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: transparent; border: 0; color: var(--ink-soft);
+  padding: 0.35rem 0.5rem; border-radius: 8px; font-size: 0.9rem; text-align: left;
+}
+.theme-toggle:hover { background: var(--bubble); color: var(--ink); }
+.starter, .new-chat, .secondary, .primary, .theme-toggle, .composer textarea { font-family: var(--ui); }
