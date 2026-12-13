@@ -87,3 +87,20 @@ def test_internal_errors_are_hidden():
     r = c.post("/api/ask", json={"question": "duty"})
     assert r.status_code == 500
     assert "secret" not in r.text
+
+
+def test_daily_verses_are_krishnas_and_not_sensitive():
+    from shloka import config
+    from shloka.api.daily import DAILY_VERSES
+    from shloka.data.load import read_jsonl
+    from shloka.safety.bias import SENSITIVE_VERSES
+
+    path = config.PROCESSED_DIR / config.OUTPUT_FILENAME
+    if not path.exists():
+        import pytest
+        pytest.skip("dataset not built")
+    speakers = {r["verse_id"]: r["speaker"] for r in read_jsonl(path)}
+    assert len(set(DAILY_VERSES)) == len(DAILY_VERSES)
+    for verse_id in DAILY_VERSES:
+        assert speakers[verse_id] == "Krishna", verse_id
+        assert verse_id not in SENSITIVE_VERSES, verse_id

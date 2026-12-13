@@ -8,7 +8,7 @@ Settings (environment variables):
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
-  SHLOKA_WEB_DIR       folder with the built frontend to serve at / (default: web/dist if present)
+  SHLOKA_WEB_DIR       folder with the frontend to serve at / (default: web/)
 
 Never point SHLOKA_LLM_URL at a third-party hosted LLM API (project decision D2).
 """
@@ -50,7 +50,7 @@ def build_app():
         settings,
     )
     origins = [o.strip() for o in os.environ.get("SHLOKA_CORS_ORIGINS", "").split(",") if o.strip()]
-    web_dir = Path(os.environ.get("SHLOKA_WEB_DIR", config.PROJECT_ROOT / "web" / "dist"))
+    web_dir = Path(os.environ.get("SHLOKA_WEB_DIR", config.PROJECT_ROOT / "web"))
     return create_app(
         service,
         rate_limit=RateLimiter(int(os.environ.get("SHLOKA_RATE_LIMIT", "20")), 60),

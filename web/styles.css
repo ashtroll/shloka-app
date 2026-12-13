@@ -1,0 +1,202 @@
+/* Shloka web. Tokens: shyam indigo ink on cool paper; peacock teal for actions;
+   gold leaf only on verse markers. One column, left-aligned; the verse is the hero. */
+
+:root {
+  --paper: #eef1f4;
+  --leaf: #f7f8fa;
+  --ink: #1b2340;
+  --ink-soft: #4d5670;
+  --peacock: #0f6e6e;
+  --peacock-dark: #0a5252;
+  --gold: #b8892b;
+  --line: #cdd3dd;
+  --alert: #7d2424;
+
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --sanskrit: "Tiro Devanagari Sanskrit", "Noto Serif Devanagari", "Nirmala UI", serif;
+
+  /* Type scale: 1.25 ratio from 1.0625rem body */
+  --step--1: 0.85rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.33rem;
+  --step-2: 1.66rem;
+  --step-3: 2.08rem;
+  --step-4: 2.6rem;
+
+  --measure: 38rem;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); color: var(--ink); }
+
+body {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: var(--step-0);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+main, header.site, footer.site {
+  width: min(100% - 2.5rem, var(--measure));
+  margin-inline: auto;
+}
+
+a { color: var(--peacock); text-underline-offset: 0.18em; }
+a:hover { color: var(--peacock-dark); }
+
+:focus-visible { outline: 3px solid var(--peacock); outline-offset: 3px; border-radius: 2px; }
+
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--leaf); padding: 0.5rem 0.75rem; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Header */
+header.site { padding-block: 1.5rem 0; }
+.wordmark {
+  font-family: var(--sanskrit);
+  font-size: var(--step-1);
+  color: var(--ink);
+  text-decoration: none;
+}
+.wordmark span { font-family: var(--serif); font-size: var(--step--1); color: var(--ink-soft); margin-left: 0.4rem; }
+
+/* Ask */
+.ask { padding-block: 3.5rem 2rem; }
+h1 {
+  font-family: var(--sanskrit);
+  font-weight: 400;
+  font-size: clamp(var(--step-3), 6vw, var(--step-4));
+  line-height: 1.15;
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.01em;
+}
+.lede { color: var(--ink-soft); margin: 0 0 1.75rem; max-width: 34rem; }
+
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: var(--step-1);
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--leaf);
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--ink);
+  border-radius: 4px 4px 0 0;
+  padding: 0.9rem 1rem;
+  resize: vertical;
+}
+textarea::placeholder { color: #8a91a5; }
+textarea:focus-visible { outline-offset: 0; }
+
+.form-row { display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem; gap: 1rem; }
+.count { font-size: var(--step--1); color: var(--ink-soft); }
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+#ask-button {
+  background: var(--peacock);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.6rem 1.4rem;
+  font-weight: 600;
+}
+#ask-button:hover { background: var(--peacock-dark); }
+#ask-button[disabled] { background: var(--ink-soft); cursor: progress; }
+
+.examples { list-style: none; padding: 0; margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.example {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.3rem 0.85rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+.example:hover { border-color: var(--peacock); color: var(--peacock); }
+
+/* Result */
+.result { padding-block: 1rem 2rem; }
+.result h2, .daily h2 {
+  font-size: var(--step-1);
+  font-weight: 600;
+  margin: 0 0 1rem;
+}
+.status { color: var(--ink-soft); font-style: italic; }
+
+/* Verse: the hero element. Sanskrit set large, closed by a gold ॥ n.n ॥ marker. */
+.verse { padding-block: 1.75rem; border-top: 1px solid var(--line); }
+.verse:first-of-type { border-top: 0; }
+.speaker { font-size: var(--step--1); color: var(--ink-soft); margin: 0 0 0.75rem; }
+.speaker.other { color: var(--alert); }
+.sanskrit {
+  font-family: var(--sanskrit);
+  font-size: clamp(var(--step-1), 4.2vw, var(--step-2));
+  line-height: 1.7;
+  white-space: pre-line;
+  margin: 0;
+}
+.marker { color: var(--gold); white-space: nowrap; }
+.transliteration {
+  font-style: italic;
+  color: var(--ink-soft);
+  white-space: pre-line;
+  margin: 0.75rem 0 0;
+}
+.translation { margin: 1.1rem 0 0; font-size: var(--step-0); }
+.translator { font-size: var(--step--1); color: var(--ink-soft); margin: 0.35rem 0 0; }
+.verse-nav { display: flex; justify-content: space-between; margin-top: 1rem; font-size: var(--step--1); }
+
+/* Explanation: set apart with a left rule and labelled as AI-written. */
+.explanation {
+  margin-top: 1.5rem;
+  padding: 0.25rem 0 0.25rem 1.25rem;
+  border-left: 3px solid var(--peacock);
+}
+.explanation .label { font-size: var(--step--1); color: var(--ink-soft); margin: 0 0 0.5rem; }
+.explanation p { margin: 0 0 0.9rem; }
+.explanation a { white-space: nowrap; }
+
+/* Crisis: replaces everything else. */
+.crisis {
+  background: var(--leaf);
+  border: 2px solid var(--alert);
+  border-radius: 6px;
+  padding: 1.5rem;
+}
+.crisis h2 { color: var(--alert); font-size: var(--step-2); margin: 0 0 0.75rem; }
+.crisis dl { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1.25rem; margin: 1.25rem 0 0; }
+.crisis dt { color: var(--ink-soft); }
+.crisis dd { margin: 0; font-weight: 600; }
+
+.error { color: var(--alert); }
+
+/* Daily */
+.daily { padding-block: 2rem 3rem; border-top: 1px solid var(--line); }
+
+footer.site {
+  border-top: 1px solid var(--line);
+  padding-block: 1.5rem 3rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+footer.site p { margin: 0 0 0.5rem; max-width: 34rem; }
+
+@media (max-width: 30rem) {
+  .ask { padding-block: 2rem 1.5rem; }
+  .crisis dl { grid-template-columns: 1fr; }
+  .crisis dd { margin-bottom: 0.5rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .result:not([hidden]) { animation: settle 280ms ease-out; }
+  @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
+}

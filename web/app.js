@@ -1,0 +1,225 @@
+// Shloka web client. Talks to the API in docs/api.md. All text is inserted with
+// textContent (never innerHTML) because answers and verses are data, not markup.
+
+const $ = (sel) => document.querySelector(sel);
+const form = $("#ask-form");
+const question = $("#question");
+const button = $("#ask-button");
+const count = $("#count");
+const result = $("#result");
+const daily = $("#daily");
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) if (child) node.append(child);
+  return node;
+}
+
+// --- verse rendering ---
+
+const DEVANAGARI_DIGITS = "०१२३४५६७८९";
+const toDevanagari = (s) => s.replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
+
+// The source writes dandas as "|" / "||" and ends with "||२-४७||". For display we use
+// the proper danda characters and set the closing number as a gold ॥ २.४७ ॥ marker.
+function sanskritNode(verse) {
+  const body = verse.sanskrit
+    .replace(/\|\|[^|]*\|\|\s*$/, "")
+    .replace(/\|\|/g, "॥")
+    .replace(/\|/g, "।")
+    .trim();
+  const number = toDevanagari(`${verse.chapter}.${verse.verse}`);
+  return el("p", { class: "sanskrit", lang: "sa" }, body + " ", el("span", { class: "marker", text: `॥ ${number} ॥` }));
+}
+
+function transliterationNode(verse) {
+  const text = verse.transliteration.replace(/\|\|[^|]*\|\|\s*$/, "").trim();
+  return el("p", { class: "transliteration", lang: "sa-Latn" }, text);
+}
+
+function speakerNode(verse) {
+  const ref = `Bhagavad Gita ${verse.chapter}.${verse.verse}`;
+  if (verse.speaker === "Krishna") return el("p", { class: "speaker", text: `${ref}, spoken by Krishna` });
+  return el("p", {
+    class: "speaker other",
+    text: `${ref}, spoken by ${verse.speaker}. These are ${verse.speaker}'s words, not Krishna's teaching.`,
+  });
+}
+
+function verseNode(verse, { withNav = false } = {}) {
+  const article = el("article", { class: "verse", id: verse.verse_id });
+  article.append(speakerNode(verse), sanskritNode(verse), transliterationNode(verse));
+  if (verse.translation) {
+    article.append(
+      el("p", { class: "translation", text: verse.translation.text.replace(/^\s*\d+\.\d+\s*/, "") }),
+      el("p", { class: "translator", text: `Translation: ${verse.translation.translator}` }),
+    );
+  }
+  if (withNav) {
+    const nav = el("nav", { class: "verse-nav", "aria-label": "Neighbouring verses" });
+    nav.append(
+      verse.previous_verse_id ? el("a", { href: `#/verse/${verse.previous_verse_id}`, text: `Previous: ${label(verse.previous_verse_id)}` }) : el("span"),
+      verse.next_verse_id ? el("a", { href: `#/verse/${verse.next_verse_id}`, text: `Next: ${label(verse.next_verse_id)}` }) : el("span"),
+    );
+    article.append(nav);
+  } else {
+    article.append(el("p", { class: "translator" }, el("a", { href: `#/verse/${verse.verse_id}`, text: "Read this verse in context" })));
+  }
+  return article;
+}
+
+const label = (id) => id.replace(/^BG/, "Gita ");
+
+// Turn "[BG2.47]" citations in the explanation into links to the verse above.
+function explanationNode(answer) {
+  const box = el("section", { class: "explanation", "aria-label": "Explanation" });
+  box.append(el("p", { class: "label", text: `${answer.explanation_label}. It can be wrong; the verses are the source.` }));
+  for (const para of answer.explanation.split(/\n\s*\n/)) {
+    const p = el("p");
+    for (const part of para.split(/(\[BG\d+\.\d+\])/)) {
+      const m = part.match(/^\[(BG\d+\.\d+)\]$/);
+      p.append(m ? el("a", { href: `#${m[1]}`, text: label(m[1]) }) : document.createTextNode(part));
+    }
+    box.append(p);
+  }
+  return box;
+}
+
+// Phone numbers in a helpline contact become tap-to-call links.
+function contactNode(contact) {
+  const dd = el("dd");
+  for (const part of contact.split(/(\d{3}(?: \d{3})+|\d{2}(?: \d{2})+|\d[\d-]*\d)/)) {
+    if (/^\d/.test(part)) dd.append(el("a", { href: `tel:${part.replace(/\D/g, "")}`, text: part }));
+    else dd.append(document.createTextNode(part));
+  }
+  return dd;
+}
+
+// --- states ---
+
+function show(...nodes) {
+  result.replaceChildren(...nodes);
+  result.hidden = false;
+}
+
+function showAnswer(answer) {
+  if (answer.type === "crisis") {
+    const dl = el("dl");
+    for (const h of answer.helplines) dl.append(el("dt", { text: `${h.region}: ${h.name}` }), contactNode(h.contact));
+    show(el("div", { class: "crisis", role: "alert" },
+      el("h2", { text: "You don't have to face this alone" }),
+      el("p", { text: answer.message }),
+      dl));
+    daily.hidden = true;
+    return;
+  }
+  if (answer.type === "no_match") {
+    show(el("p", { class: "status", text: answer.message }));
+    return;
+  }
+  const nodes = [el("h2", { text: answer.verses.length === 1 ? "A verse that speaks to this" : "Verses that speak to this" })];
+  for (const v of answer.verses) nodes.push(verseNode(v));
+  if (answer.explanation_status === "ok" && answer.explanation) nodes.push(explanationNode(answer));
+  else if (answer.explanation_status === "withheld")
+    nodes.push(el("p", { class: "status", text: "An explanation was written but didn't pass our accuracy checks, so only the verses are shown." }));
+  show(...nodes);
+}
+
+function showError(message) {
+  show(el("p", { class: "error", role: "alert", text: message }));
+}
+
+// --- API ---
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = body?.error?.code;
+    if (code === "rate_limited") throw new Error("You've asked a lot of questions in a short time. Wait a minute, then ask again.");
+    if (code === "bad_request") throw new Error(body.error.message);
+    if (code === "not_found") throw new Error("That verse doesn't exist. Check the chapter and verse number.");
+    throw new Error("The server couldn't answer. Try again in a moment.");
+  }
+  return body;
+}
+
+async function ask(text) {
+  button.disabled = true;
+  button.textContent = "Finding verses…";
+  show(el("p", { class: "status", text: "Reading the Gita for verses that fit…" }));
+  try {
+    showAnswer(await api("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: text }),
+    }));
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Find verses";
+  }
+}
+
+async function loadDaily() {
+  try {
+    const { verse } = await api("/api/daily");
+    $("#daily-verse").replaceChildren(verseNode(verse));
+    daily.hidden = false;
+  } catch {
+    daily.hidden = true;
+  }
+}
+
+async function showVerse(id) {
+  try {
+    const verse = await api(`/api/verses/${encodeURIComponent(id)}`);
+    show(verseNode(verse, { withNav: true }));
+    result.scrollIntoView({ block: "start" });
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+// --- events and routing ---
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = question.value.trim();
+  if (!text) {
+    showError("Write a few words about what you're going through, then select Find verses.");
+    question.focus();
+    return;
+  }
+  if (location.hash.startsWith("#/verse/")) history.pushState(null, "", "#/");
+  ask(text);
+});
+
+question.addEventListener("input", () => { count.textContent = `${question.value.length} / 500`; });
+question.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) form.requestSubmit();
+});
+
+for (const example of document.querySelectorAll(".example")) {
+  example.addEventListener("click", () => {
+    question.value = example.textContent;
+    question.dispatchEvent(new Event("input"));
+    form.requestSubmit();
+  });
+}
+
+function route() {
+  const match = location.hash.match(/^#\/verse\/(BG\d+\.\d+)$/);
+  if (match) showVerse(match[1]);
+  else if (location.hash === "#/" || location.hash === "") { result.hidden = true; }
+}
+
+window.addEventListener("hashchange", route);
+loadDaily();
+route();

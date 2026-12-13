@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from shloka.answer.service import AnswerService
+from shloka.api.daily import DAILY_VERSES
 from shloka.api.ratelimit import RateLimiter
 
 log = logging.getLogger("shloka.api")
@@ -48,8 +49,10 @@ def create_app(
 ) -> FastAPI:
     app = FastAPI(title="Shloka API", docs_url="/api/docs", openapi_url="/api/openapi.json")
     limiter = rate_limit or RateLimiter(max_requests=20, window_seconds=60)
-    # Daily verse: Krishna's teachings, not battlefield narration.
-    candidates = daily_candidates or [v for v in service.verse_ids if service.speaker_of(v) == "Krishna"]
+    known = set(service.verse_ids)
+    candidates = daily_candidates or [v for v in DAILY_VERSES if v in known] or [
+        v for v in service.verse_ids if service.speaker_of(v) == "Krishna"
+    ]
 
     if cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_methods=["GET", "POST"],
