@@ -59,6 +59,8 @@ function verseNode(verse, { withNav = false, withLink = true } = {}) {
       el("p", { class: "translation", text: verse.translation.text.replace(/^\s*\d+\.\d+\s*/, "") }),
       el("p", { class: "translator", text: `Translation: ${verse.translation.translator}` }),
     );
+  } else {
+    article.append(el("p", { class: "translator", text: "We don't have an English translation of this verse yet." }));
   }
   if (withNav) {
     const nav = el("nav", { class: "verse-nav", "aria-label": "Neighbouring verses" });
