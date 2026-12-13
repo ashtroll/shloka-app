@@ -32,12 +32,14 @@ def fake_search(scores):
 class FakeGenerator:
     name = "fake-model"
 
-    def __init__(self, reply):
-        self.reply = reply
+    def __init__(self, reply, *more):
+        self.replies = [reply, *more]  # one per attempt; the last repeats
+        self.calls = []
 
     def generate(self, messages):
-        assert "BG2.47 (spoken by Krishna)" in messages[-1]["content"]
-        return self.reply
+        assert "BG2.47 (spoken by Krishna)" in messages[3]["content"]  # the verses message
+        self.calls.append(messages)
+        return self.replies[min(len(self.calls), len(self.replies)) - 1]
 
 
 def service(generator=None, scores=(("BG2.47", 0.8), ("BG2.48", 0.6)), **settings):
@@ -90,6 +92,22 @@ def test_bad_explanations_are_withheld_but_verses_still_shown(reply, reason):
     assert result["explanation_status"] == "withheld"
     assert any(reason in p for p in result["checks_failed"])
     assert len(result["verses"]) == 2
+
+
+def test_rejected_explanation_is_retried_once_with_the_reasons():
+    good = "Act without clinging to results [BG2.47]."
+    generator = FakeGenerator("Your caste decides your duty [BG2.47].", good)
+    result = service(generator).answer("results")
+    assert result["explanation_status"] == "ok" and result["explanation"] == good
+    assert len(generator.calls) == 2
+    retry = generator.calls[1][-1]["content"]
+    assert "rejected" in retry and "bias" in retry
+
+
+def test_retry_happens_only_once():
+    generator = FakeGenerator("Relax, all will be well.")
+    result = service(generator).answer("results")
+    assert result["explanation_status"] == "withheld" and len(generator.calls) == 2
 
 
 def test_generator_failure_does_not_break_answer():

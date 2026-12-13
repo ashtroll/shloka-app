@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from shloka.answer.guidance import detect_topic, guidance_instruction
 from shloka.answer.citations import check_grounding, normalize_citations
 from shloka.answer.generator import Generator
-from shloka.answer.prompt import build_messages
+from shloka.answer.prompt import build_messages, retry_messages
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
@@ -40,6 +40,8 @@ class AnswerSettings:
 
 
 GUIDANCE_MAX_VERSES = 5
+# After a rejected explanation, ask once more with the reasons; the checks apply again.
+EXPLANATION_RETRIES = 1
 
 
 class AnswerService:
@@ -148,17 +150,25 @@ class AnswerService:
             {"verse_id": v["verse_id"], "speaker": v["speaker"], "translation": v["translation"]["text"]}
             for v in verses if v["translation"]
         ]
-        try:
-            text = self._generator.generate(build_messages(question, context, instruction))
-        except Exception:  # the model server being down must not break answers
-            log.exception("explanation generation failed")
-            return None, "error", ["generation failed"]
-        text = normalize_citations(text)
         provided = {c["verse_id"]: [c["translation"]] for c in context}
         speakers = {c["verse_id"]: c["speaker"] for c in context}
-        problems = check_grounding(text, provided, speakers)
-        problems += [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
-        if problems:
-            log.warning("explanation withheld: %s", problems)
-            return None, "withheld", problems
-        return text, "ok", []
+
+        def check(text: str) -> list[str]:
+            problems = check_grounding(text, provided, speakers)
+            return problems + [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
+
+        messages = build_messages(question, context, instruction)
+        problems: list[str] = []
+        for attempt in range(1 + EXPLANATION_RETRIES):
+            if attempt:
+                messages = retry_messages(messages, text, problems)
+            try:
+                text = normalize_citations(self._generator.generate(messages))
+            except Exception:  # the model server being down must not break answers
+                log.exception("explanation generation failed")
+                return None, "error", ["generation failed"]
+            problems = check(text)
+            if not problems:
+                return text, "ok", []
+            log.warning("explanation rejected (attempt %d): %s", attempt + 1, problems)
+        return None, "withheld", problems

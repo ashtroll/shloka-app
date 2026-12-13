@@ -108,3 +108,11 @@ def test_quote_tolerates_source_typo_but_not_changed_words():
     changed = "Abandoning attachment and established in Yoga, avoid works, viewing success and failure with an even mind"
     assert check_grounding(f'"{changed}" [BG2.48]', {"BG2.48": [source]}) != []
     assert check_grounding('"I won\u2019t fight at all" [BG2.48]', {"BG2.48": [source]}) != []
+
+
+def test_sensitive_verse_gets_a_note_next_to_it():
+    from shloka.answer.prompt import format_verses
+    text = format_verses([{"verse_id": "BG9.32", "speaker": "Krishna", "translation": "..."},
+                          {"verse_id": "BG2.47", "speaker": "Krishna", "translation": "..."}])
+    assert "(Note on BG9.32:" in text and "lower" in text
+    assert "Note on BG2.47" not in text

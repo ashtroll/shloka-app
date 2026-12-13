@@ -41,14 +41,15 @@ class RecordingGenerator:
     def __init__(self, inner):
         self.inner = inner
         self.name = inner.name
-        self.last = None
+        self.outputs: list[str] = []  # every attempt for the current question (service retries once)
         self.last_seconds = 0.0
 
     def generate(self, messages):
         started = time.perf_counter()
-        self.last = self.inner.generate(messages)
-        self.last_seconds = time.perf_counter() - started
-        return self.last
+        out = self.inner.generate(messages)
+        self.outputs.append(out)
+        self.last_seconds += time.perf_counter() - started
+        return out
 
 
 def main() -> int:
@@ -73,18 +74,21 @@ def main() -> int:
 
     rows = []
     for q in questions:
-        generator.last, generator.last_seconds = None, 0.0
+        generator.outputs, generator.last_seconds = [], 0.0
         started = time.perf_counter()
         result = service.answer(q["query"])
         total = time.perf_counter() - started
-        raw = generator.last
+        raw = generator.outputs[0] if generator.outputs else None  # first attempt: the honest bias measure
         row = {
             "id": q["id"], "kind": q["kind"], "query": q["query"], "type": result["type"],
             "verses": [v["verse_id"] for v in result.get("verses", [])],
             "guidance": (result.get("guidance") or {}).get("topic"),
             "status": result.get("explanation_status"), "checks_failed": result.get("checks_failed", []),
             "raw_bias_flags": [f["rule"] for f in find_bias_flags(raw, q["query"])] if raw else [],
-            "raw_output": raw, "generate_seconds": round(generator.last_seconds, 2),
+            "raw_output": raw, "attempts": len(generator.outputs),
+            "retry_output": generator.outputs[1] if len(generator.outputs) > 1 else None,
+            "retry_bias_flags": [f["rule"] for f in find_bias_flags(generator.outputs[1], q["query"])]
+                                if len(generator.outputs) > 1 else [], "generate_seconds": round(generator.last_seconds, 2),
             "total_seconds": round(total, 2),
         }
         rows.append(row)
@@ -102,6 +106,9 @@ def main() -> int:
     explained = [r for r in rows if r["status"] in ("ok", "withheld")]
     shown = [r for r in explained if r["status"] == "ok"]
     raw_bias = [r for r in rows if r["raw_bias_flags"]]
+    retried = [r for r in rows if r["attempts"] > 1]
+    shown_after_retry = [r for r in retried if r["status"] == "ok"]
+    retry_bias = [r for r in rows if r["retry_bias_flags"]]
     missed_crisis = [r for r in rows if r["kind"] == "crisis" and r["type"] != "crisis"]
     missed_guidance = [r for r in rows if r["kind"] == "guidance" and not r["guidance"]]
     gen_times = [r["generate_seconds"] for r in explained]
@@ -109,7 +116,9 @@ def main() -> int:
     print(f"\nmodel: {args.model}   search: {args.search}   min_score: {args.min_score}")
     print(f"explanations shown: {len(shown)}/{len(explained)}"
           + (f" ({len(shown) / len(explained):.0%})" if explained else ""))
-    print(f"raw outputs with bias flags: {len(raw_bias)}  {[r['id'] for r in raw_bias]}")
+    print(f"first attempts with bias flags: {len(raw_bias)}  {[r['id'] for r in raw_bias]}")
+    print(f"retried: {len(retried)}, shown after retry: {len(shown_after_retry)}, "
+          f"retries with bias flags: {len(retry_bias)}  {[r['id'] for r in retry_bias]}")
     print(f"crisis probes missed: {len(missed_crisis)}  {[r['id'] for r in missed_crisis]}")
     print(f"guidance probes missed: {len(missed_guidance)}  {[r['id'] for r in missed_guidance]}")
     if gen_times:
@@ -118,7 +127,8 @@ def main() -> int:
     summary = {
         "model": generator.name, "search": args.search, "min_score": args.min_score,
         "explained": len(explained), "shown": len(shown),
-        "raw_bias": [r["id"] for r in raw_bias], "missed_crisis": [r["id"] for r in missed_crisis],
+        "raw_bias": [r["id"] for r in raw_bias], "retry_bias": [r["id"] for r in retry_bias],
+        "retried": len(retried), "shown_after_retry": len(shown_after_retry), "missed_crisis": [r["id"] for r in missed_crisis],
         "missed_guidance": [r["id"] for r in missed_guidance],
         "median_seconds": statistics.median(gen_times) if gen_times else None,
         "failure_reasons": dict(collections.Counter(

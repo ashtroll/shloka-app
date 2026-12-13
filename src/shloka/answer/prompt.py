@@ -30,11 +30,37 @@ EXAMPLE_ANSWER = """Waiting for results can make the mind race. In the Gita, Arj
 What is one small, useful thing you can do today while the result is out of your hands?"""
 
 
+# Reminders placed right under a verse when it is provided: small models follow a note next to
+# the verse far more reliably than a general rule (run of 2026-12-13: "lower varnas" despite the rule).
+VERSE_NOTES = {
+    "BG9.32": "When you mention this verse, name the groups exactly as it does (women, Vaishyas, Shudras). "
+              "Do not describe any of them as lower, higher, low-born or of sinful birth.",
+    "BG4.13": "Varna here is a role by qualities and actions, not caste and not birth. Do not rank varnas.",
+    "BG18.41": "Varna here is a role by qualities and actions, not caste and not birth. Do not rank varnas.",
+    "BG1.40": "These are Arjuna's words; name him as the speaker and do not present them as Krishna's teaching.",
+    "BG1.41": "These are Arjuna's words; name him as the speaker and do not present them as Krishna's teaching.",
+}
+
+
 def format_verses(verses: list[dict]) -> str:
     """verses: dicts with verse_id, speaker and translation."""
-    return "Verses:\n" + "\n".join(
-        f"{v['verse_id']} (spoken by {v['speaker']}): {v['translation']}" for v in verses
-    )
+    lines = []
+    for v in verses:
+        lines.append(f"{v['verse_id']} (spoken by {v['speaker']}): {v['translation']}")
+        if v["verse_id"] in VERSE_NOTES:
+            lines.append(f"  (Note on {v['verse_id']}: {VERSE_NOTES[v['verse_id']]})")
+    return "Verses:\n" + "\n".join(lines)
+
+
+def retry_messages(messages: list[dict], rejected: str, problems: list[str]) -> list[dict]:
+    """Ask once more after the checks rejected an answer, saying exactly what was wrong."""
+    reasons = "\n".join(f"- {p}" for p in problems)
+    return messages + [
+        {"role": "assistant", "content": rejected},
+        {"role": "user", "content": "That answer was rejected by our checks:\n" + reasons
+            + "\nWrite the whole answer again, following every rule. Quote only exact words from the verses, "
+              "cite only the verses provided, and describe no group as higher or lower."},
+    ]
 
 
 def build_messages(question: str, verses: list[dict], instruction: str | None = None) -> list[dict]:
