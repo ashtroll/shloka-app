@@ -1,0 +1,137 @@
+"""Answer a question: crisis check -> search -> evidence gate -> verses -> grounded explanation.
+
+Safety by construction: the model's explanation is shown only if it passes every check
+(grounding and bias). Otherwise it is withheld and the user still gets the verses.
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from shloka.answer.citations import check_grounding
+from shloka.answer.generator import Generator
+from shloka.answer.prompt import build_messages
+from shloka.safety.bias import find_bias_flags
+from shloka.safety.crisis import crisis_response, is_crisis
+from shloka.search.corpus import strip_verse_number
+
+log = logging.getLogger(__name__)
+
+NO_MATCH_MESSAGE = (
+    "I couldn't find a verse in the Bhagavad Gita that speaks directly to this. "
+    "Try describing what you're going through, for example a feeling, a decision or a loss."
+)
+
+# Translation shown to users, in order of preference (DECISIONS.md D12: Adidevananda is cleanest).
+DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit")
+
+ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
+
+
+@dataclass
+class AnswerSettings:
+    top_k: int = 3                # verses shown per answer
+    min_score: float = 0.0        # evidence gate: best search score below this -> "no match"
+    max_question_chars: int = 500
+
+
+class AnswerService:
+    def __init__(self, records: list[dict], search: ScoredSearch, generator: Generator | None = None,
+                 settings: AnswerSettings | None = None):
+        self._records = {r["verse_id"]: r for r in records}
+        self._order = [r["verse_id"] for r in records]
+        self._search = search
+        self._generator = generator
+        self.settings = settings or AnswerSettings()
+
+    @property
+    def verse_ids(self) -> list[str]:
+        return list(self._order)
+
+    @property
+    def explanations_enabled(self) -> bool:
+        return self._generator is not None
+
+    def speaker_of(self, verse_id: str) -> str:
+        return self._records[verse_id]["speaker"]
+
+    # --- verse presentation ---
+
+    def display_translation(self, record: dict) -> dict | None:
+        usable = {
+            t["contributor_key"]: t for t in record["texts"]
+            if t["kind"] == "translation" and t["language"] == "en" and not t["is_placeholder"]
+            and t["license_status"] != "restricted"
+        }
+        for key in DISPLAY_PREFERENCE:
+            if key in usable:
+                return {"text": strip_verse_number(usable[key]["text"]), "translator": usable[key]["author"]}
+        return None
+
+    def verse_card(self, verse_id: str, score: float | None = None) -> dict:
+        record = self._records[verse_id]
+        index = self._order.index(verse_id)
+        return {
+            "verse_id": verse_id,
+            "scripture": record["scripture"],
+            "chapter": record["chapter"],
+            "verse": record["verse"],
+            "speaker": record["speaker"],
+            "sanskrit": record["sanskrit"],
+            "transliteration": record["transliteration"],
+            "translation": self.display_translation(record),
+            "previous_verse_id": self._order[index - 1] if index > 0 else None,
+            "next_verse_id": self._order[index + 1] if index + 1 < len(self._order) else None,
+            "score": None if score is None else round(score, 4),
+        }
+
+    def get_verse(self, verse_id: str) -> dict | None:
+        return self.verse_card(verse_id) if verse_id in self._records else None
+
+    # --- answering ---
+
+    def answer(self, question: str) -> dict:
+        question = question.strip()
+        if not question:
+            raise ValueError("question is empty")
+        if len(question) > self.settings.max_question_chars:
+            raise ValueError(f"question is longer than {self.settings.max_question_chars} characters")
+
+        if is_crisis(question):
+            return crisis_response()
+
+        results = self._search(question, self.settings.top_k)
+        if not results or results[0][1] < self.settings.min_score:
+            return {"type": "no_match", "message": NO_MATCH_MESSAGE, "verses": []}
+
+        verses = [self.verse_card(v, s) for v, s in results]
+        explanation, status, problems = None, "disabled", []
+        if self._generator is not None:
+            explanation, status, problems = self._explain(question, verses)
+        return {
+            "type": "answer",
+            "verses": verses,
+            "explanation": explanation,
+            "explanation_status": status,  # ok | withheld | disabled | error
+            "explanation_label": "AI-written explanation based on the verses above" if explanation else None,
+            "model": self._generator.name if self._generator else None,
+            "checks_failed": problems,
+        }
+
+    def _explain(self, question: str, verses: list[dict]) -> tuple[str | None, str, list[str]]:
+        context = [
+            {"verse_id": v["verse_id"], "speaker": v["speaker"], "translation": v["translation"]["text"]}
+            for v in verses if v["translation"]
+        ]
+        try:
+            text = self._generator.generate(build_messages(question, context))
+        except Exception:  # the model server being down must not break answers
+            log.exception("explanation generation failed")
+            return None, "error", ["generation failed"]
+        provided = {c["verse_id"]: [c["translation"]] for c in context}
+        problems = check_grounding(text, provided)
+        problems += [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text)]
+        if problems:
+            log.warning("explanation withheld: %s", problems)
+            return None, "withheld", problems
+        return text, "ok", []

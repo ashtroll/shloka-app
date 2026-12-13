@@ -1,0 +1,61 @@
+# API contract
+
+Base path: `/api`. All bodies are JSON (UTF-8). Errors look like `{"error": {"code": "...", "message": "..."}}`.
+
+## `POST /api/ask`
+Request: `{"question": "How do I stop overthinking?"}` (1–500 characters after trimming).
+
+Response: one of three types.
+
+**`answer`**
+```json
+{
+  "type": "answer",
+  "verses": [VerseCard, ...],
+  "explanation": "Krishna tells Arjuna ... [BG2.47] ...",
+  "explanation_status": "ok",
+  "explanation_label": "AI-written explanation based on the verses above",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "checks_failed": []
+}
+```
+`explanation_status`: `ok` (shown) · `withheld` (failed a grounding or bias check; `explanation` is null) ·
+`disabled` (no model configured) · `error` (model unavailable). Verses are always present.
+
+**`no_match`**: `{"type": "no_match", "message": "...", "verses": []}`
+
+**`crisis`**: `{"type": "crisis", "message": "...", "helplines": [{"region", "name", "contact"}]}`
+The frontend must show this prominently and show no verse.
+
+## `GET /api/verses/{verse_id}`
+Returns one `VerseCard`, or 404. Example id: `BG2.47`.
+
+## `GET /api/daily`
+`{"date": "2026-12-13", "verse": VerseCard}`: the same verse for everyone on a given UTC date.
+
+## `GET /health`
+`{"status": "ok", "verses": 701, "explanations": "enabled" | "disabled"}`
+
+## VerseCard
+```json
+{
+  "verse_id": "BG2.47", "scripture": "bhagavad_gita", "chapter": 2, "verse": 47,
+  "speaker": "Krishna",
+  "sanskrit": "कर्मण्येवाधिकारस्ते ...", "transliteration": "karmaṇyevādhikāraste ...",
+  "translation": {"text": "To work alone you have the right ...", "translator": "Swami Adidevananda"},
+  "previous_verse_id": "BG2.46", "next_verse_id": "BG2.48",
+  "score": 0.71
+}
+```
+`translation` may be null if no displayable translation exists. `score` is null outside search results.
+
+## Errors
+| Status | `code` | When |
+|---|---|---|
+| 400 | `bad_request` | empty or too-long question, malformed JSON |
+| 404 | `not_found` | unknown verse id |
+| 429 | `rate_limited` | too many requests from one client (default 20 per minute) |
+| 500 | `internal` | unexpected failure (details only in server logs) |
+
+## Privacy
+The server never logs question text, only its length and the response type.

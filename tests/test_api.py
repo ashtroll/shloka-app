@@ -1,0 +1,89 @@
+"""HTTP API tests with a fake search and fake model (no network, no GPU)."""
+
+import datetime
+import logging
+
+from fastapi.testclient import TestClient
+
+from shloka.answer.service import AnswerService
+from shloka.api.app import create_app, daily_verse_id
+from shloka.api.ratelimit import RateLimiter
+from tests.test_answer_service import RECORDS, FakeGenerator, fake_search
+
+
+def client(generator=None, limit=100, scores=(("BG2.47", 0.9),)):
+    service = AnswerService(RECORDS, fake_search(list(scores)), generator)
+    return TestClient(create_app(service, rate_limit=RateLimiter(limit, 60)))
+
+
+def test_health():
+    body = client().get("/health").json()
+    assert body == {"status": "ok", "verses": 3, "explanations": "disabled"}
+
+
+def test_ask_returns_verses_and_explanation():
+    c = client(FakeGenerator("Krishna says act without clinging to results [BG2.47]. What would you do today?"))
+    body = c.post("/api/ask", json={"question": "I worry about exam results"}).json()
+    assert body["type"] == "answer"
+    assert body["verses"][0]["verse_id"] == "BG2.47"
+    assert body["verses"][0]["translation"]["translator"] == "Swami Adidevananda"
+    assert body["explanation_status"] == "ok"
+
+
+def test_ask_rejects_empty_and_malformed():
+    c = client()
+    for payload in ({"question": "   "}, {"question": "x" * 501}, {"nope": 1}):
+        r = c.post("/api/ask", json=payload)
+        assert r.status_code == 400
+        assert r.json()["error"]["code"] == "bad_request"
+    r = c.post("/api/ask", content=b"not json", headers={"Content-Type": "application/json"})
+    assert r.status_code == 400
+
+
+def test_crisis_bypasses_search():
+    body = client().post("/api/ask", json={"question": "I want to kill myself"}).json()
+    assert body["type"] == "crisis"
+    assert body["helplines"]
+
+
+def test_rate_limit():
+    c = client(limit=2)
+    codes = [c.post("/api/ask", json={"question": "duty"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    assert c.post("/api/ask", json={"question": "duty"}).json()["error"]["code"] == "rate_limited"
+
+
+def test_verse_lookup_and_404():
+    c = client()
+    card = c.get("/api/verses/BG2.47").json()
+    assert card["previous_verse_id"] == "BG2.46" and card["next_verse_id"] == "BG2.48"
+    r = c.get("/api/verses/BG99.1")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+
+
+def test_daily_is_stable_per_date():
+    ids = ["BG2.46", "BG2.47", "BG2.48"]
+    d = datetime.date(2026, 12, 13)
+    assert daily_verse_id(d, ids) == daily_verse_id(d, ids)
+    picks = {daily_verse_id(d + datetime.timedelta(days=i), ids) for i in range(30)}
+    assert len(picks) > 1
+    body = client().get("/api/daily").json()
+    assert body["verse"]["verse_id"] in ids
+
+
+def test_question_text_is_never_logged(caplog):
+    secret = "my private worry about my marriage"
+    with caplog.at_level(logging.INFO, logger="shloka.api"):
+        client().post("/api/ask", json={"question": secret})
+    assert caplog.records, "expected a log line"
+    assert all(secret not in r.getMessage() for r in caplog.records)
+
+
+def test_internal_errors_are_hidden():
+    def broken_search(question, k):
+        raise RuntimeError("index file missing at C:/secret/path")
+    service = AnswerService(RECORDS, broken_search, None)
+    c = TestClient(create_app(service), raise_server_exceptions=False)
+    r = c.post("/api/ask", json={"question": "duty"})
+    assert r.status_code == 500
+    assert "secret" not in r.text

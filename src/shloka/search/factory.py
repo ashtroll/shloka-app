@@ -25,6 +25,19 @@ SEMANTIC_MODELS = {
 Method = Callable[[str], list[str]]
 
 
+DEFAULT_SEARCH = "semantic-bge"
+
+
+def build_scored_search(records: list[dict], name: str = DEFAULT_SEARCH) -> Callable[[str, int], list[tuple[str, float]]]:
+    """Search returning (verse_id, score) pairs; scores feed the evidence gate."""
+    if name not in SEMANTIC_MODELS:
+        raise ValueError(f"scored search needs a semantic method, got {name!r}")
+    model, prefix = SEMANTIC_MODELS[name]
+    index = SemanticIndex(build_translation_documents(records), model,
+                          cache_dir=config.PROCESSED_DIR / "cache", query_prefix=prefix)
+    return index.search
+
+
 def build_methods(records: list[dict], names: tuple[str, ...] | list[str]) -> dict[str, Method]:
     cache = config.PROCESSED_DIR / "cache"
     methods: dict[str, Method] = {}

@@ -1,0 +1,60 @@
+"""Answer generators: all self-hosted open-weight models (DECISIONS.md D2, D5). No third-party APIs.
+
+- LocalTransformersGenerator: runs the model in this Python process (development, GPU if present).
+- OpenAICompatibleGenerator: talks to a model server WE run (llama.cpp server, Ollama or vLLM all
+  offer the same /v1/chat/completions protocol). Used in production. The base URL must point to
+  our own server; this class is not for hosted AI services.
+"""
+
+import json
+import urllib.request
+from typing import Protocol
+
+DEFAULT_LOCAL_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"  # Apache 2.0; fits a 6 GB GPU
+
+
+class Generator(Protocol):
+    name: str
+
+    def generate(self, messages: list[dict]) -> str: ...
+
+
+class LocalTransformersGenerator:
+    def __init__(self, model_name: str = DEFAULT_LOCAL_MODEL, max_new_tokens: int = 320):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.name = model_name
+        self.max_new_tokens = max_new_tokens
+        self._torch = torch
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        dtype = torch.float16 if device == "cuda" else torch.float32
+        self._tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self._model = AutoModelForCausalLM.from_pretrained(model_name, dtype=dtype).to(device)
+        self._model.eval()
+
+    def generate(self, messages: list[dict]) -> str:
+        prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = self._tokenizer(prompt, return_tensors="pt").to(self._model.device)
+        with self._torch.no_grad():
+            output = self._model.generate(
+                **inputs, max_new_tokens=self.max_new_tokens, do_sample=False,
+                pad_token_id=self._tokenizer.eos_token_id,
+            )
+        new_tokens = output[0][inputs["input_ids"].shape[1]:]
+        return self._tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+
+
+class OpenAICompatibleGenerator:
+    def __init__(self, base_url: str, model: str, timeout: float = 60.0):
+        self.name = model
+        self._url = base_url.rstrip("/") + "/v1/chat/completions"
+        self._model = model
+        self._timeout = timeout
+
+    def generate(self, messages: list[dict]) -> str:
+        body = json.dumps({"model": self._model, "messages": messages, "temperature": 0}).encode("utf-8")
+        request = urllib.request.Request(self._url, data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        return payload["choices"][0]["message"]["content"].strip()

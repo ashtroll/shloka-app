@@ -17,7 +17,7 @@ _CRISIS_PATTERNS = [
     r"\b(don'?t|do\s+not)\s+want\s+to\s+(live|be\s+alive)\b",
     r"\bno\s+reason\s+to\s+live\b",
     r"\bend\s+it\s+all\b",
-    r"\b(hurt|harm|cut)(ting)?\s+myself\b",
+    r"\b(hurt|harm|cut)\w*\s+myself\b",
     r"\bself[-\s]?harm\w*",
     r"\boverdose\b",
     # Hindi / Hinglish
