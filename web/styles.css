@@ -8,7 +8,7 @@
   --ink-soft: #4d5670;
   --peacock: #0f6e6e;
   --peacock-dark: #0a5252;
-  --gold: #b8892b;
+  --gold: #886620; /* darkest needed for 4.5:1 text contrast on paper; was #b8892b (2.8:1) */
   --line: #cdd3dd;
   --alert: #7d2424;
 
