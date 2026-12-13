@@ -105,6 +105,8 @@ function contactNode(contact) {
 function show(...nodes) {
   result.replaceChildren(...nodes);
   result.hidden = false;
+  // The crisis view hides today's verse; any other view brings it back.
+  if (daily.dataset.loaded) daily.hidden = false;
 }
 
 function showAnswer(answer) {
@@ -171,6 +173,7 @@ async function loadDaily() {
   try {
     const { verse } = await api("/api/daily");
     $("#daily-verse").replaceChildren(verseNode(verse));
+    daily.dataset.loaded = "1";
     daily.hidden = false;
   } catch {
     daily.hidden = true;
