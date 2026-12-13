@@ -13,14 +13,16 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from shloka.answer.service import AnswerService
 from shloka.api.daily import DAILY_VERSES
+from shloka.api.feedback import FeedbackLog, FeedbackRequest
 from shloka.api.ratelimit import RateLimiter
+from shloka.api.topics import TOPICS_BY_SLUG, render_sitemap, render_topic, render_topic_index
 
 log = logging.getLogger("shloka.api")
 
@@ -46,6 +48,8 @@ def create_app(
     cors_origins: list[str] | None = None,
     static_dir: Path | None = None,
     daily_candidates: list[str] | None = None,
+    feedback_log: FeedbackLog | None = None,
+    base_url: str = "",
 ) -> FastAPI:
     app = FastAPI(title="Shloka API", docs_url="/api/docs", openapi_url="/api/openapi.json")
     limiter = rate_limit or RateLimiter(max_requests=20, window_seconds=60)
@@ -106,6 +110,35 @@ def create_app(
     def daily():
         today = datetime.datetime.now(datetime.UTC).date()
         return {"date": today.isoformat(), "verse": service.verse_card(daily_verse_id(today, candidates))}
+
+    @app.post("/api/feedback", status_code=204)
+    def feedback(body: FeedbackRequest, request: Request):
+        client = request.client.host if request.client else "unknown"
+        if not limiter.allow(client):
+            return _error(429, "rate_limited", "too many requests; please wait a minute")
+        if feedback_log is not None:
+            feedback_log.record(body, known)
+        return Response(status_code=204)
+
+    @app.get("/topics/", response_class=HTMLResponse)
+    def topic_index():
+        return render_topic_index(base_url)
+
+    @app.get("/topics/{slug}", response_class=HTMLResponse)
+    def topic(slug: str):
+        page = TOPICS_BY_SLUG.get(slug)
+        if page is None:
+            return HTMLResponse(render_topic_index(base_url), status_code=404)
+        return render_topic(page, [service.verse_card(v) for v in page.verses if v in known], base_url)
+
+    @app.get("/sitemap.xml")
+    def sitemap():
+        return Response(render_sitemap(base_url), media_type="application/xml")
+
+    @app.get("/robots.txt")
+    def robots():
+        lines = ["User-agent: *", "Disallow: /api/"] + ([f"Sitemap: {base_url}/sitemap.xml"] if base_url else [])
+        return Response("\n".join(lines) + "\n", media_type="text/plain")
 
     if static_dir is not None and static_dir.exists():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="web")

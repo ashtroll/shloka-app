@@ -9,6 +9,8 @@ Settings (environment variables):
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
   SHLOKA_WEB_DIR       folder with the frontend to serve at / (default: web/)
+  SHLOKA_FEEDBACK_FILE where answer feedback is appended (default: data/feedback/feedback.jsonl)
+  SHLOKA_BASE_URL      public site URL for canonical links and the sitemap, e.g. https://example.org
 
 Never point SHLOKA_LLM_URL at a third-party hosted LLM API (project decision D2).
 """
@@ -21,6 +23,7 @@ from shloka import config
 from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator, OpenAICompatibleGenerator
 from shloka.answer.service import AnswerService, AnswerSettings
 from shloka.api.app import create_app
+from shloka.api.feedback import FeedbackLog
 from shloka.api.ratelimit import RateLimiter
 from shloka.data.load import read_jsonl
 from shloka.search.factory import DEFAULT_SEARCH, build_scored_search
@@ -56,6 +59,9 @@ def build_app():
         rate_limit=RateLimiter(int(os.environ.get("SHLOKA_RATE_LIMIT", "20")), 60),
         cors_origins=origins,
         static_dir=web_dir,
+        feedback_log=FeedbackLog(Path(os.environ.get(
+            "SHLOKA_FEEDBACK_FILE", config.PROJECT_ROOT / "data" / "feedback" / "feedback.jsonl"))),
+        base_url=os.environ.get("SHLOKA_BASE_URL", "").rstrip("/"),
     )
 
 

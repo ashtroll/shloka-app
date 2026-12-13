@@ -142,7 +142,35 @@ function showAnswer(answer) {
   if (answer.explanation_status === "ok" && answer.explanation) nodes.push(explanationNode(answer));
   else if (answer.explanation_status === "withheld")
     nodes.push(el("p", { class: "status", text: "An explanation was written but didn't pass our accuracy checks, so only the verses are shown." }));
+  nodes.push(feedbackNode(answer));
   show(...nodes);
+}
+
+// "Did these verses help?" Sends only yes/no, the verse ids and the topic: never the question.
+function feedbackNode(answer) {
+  const box = el("div", { class: "feedback", role: "group", "aria-labelledby": "feedback-q" },
+    el("p", { id: "feedback-q", text: "Did these verses help?" }));
+  const send = async (helpful) => {
+    box.replaceChildren(el("p", { class: "status", role: "status", text: "Thank you. This helps us choose better verses." }));
+    try {
+      await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          helpful,
+          verse_ids: answer.verses.map((v) => v.verse_id),
+          answer_type: answer.type,
+          guidance_topic: answer.guidance?.topic ?? null,
+        }),
+      });
+    } catch { /* feedback is optional; never bother the reader with a failure */ }
+  };
+  const yes = el("button", { type: "button", class: "secondary", text: "Yes" });
+  const no = el("button", { type: "button", class: "secondary", text: "Not really" });
+  yes.addEventListener("click", () => send(true));
+  no.addEventListener("click", () => send(false));
+  box.append(el("div", { class: "feedback-buttons" }, yes, no));
+  return box;
 }
 
 function showError(message) {

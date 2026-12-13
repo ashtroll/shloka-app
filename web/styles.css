@@ -121,7 +121,29 @@ button {
   color: var(--ink-soft);
   font-size: var(--step--1);
 }
-.example:hover { border-color: var(--peacock); color: var(--peacock); }
+.example:hover, .secondary:hover { border-color: var(--peacock); color: var(--peacock); }
+.secondary {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem 1rem;
+  color: var(--ink);
+}
+
+/* Feedback under an answer */
+.feedback { border-top: 1px solid var(--line); padding-top: 1.25rem; margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.feedback p { margin: 0; }
+.feedback-buttons { display: flex; gap: 0.5rem; }
+
+/* Topic links (home page and /topics/ pages) */
+.topic-list { padding-block: 1.5rem; }
+.topic-list h2 { font-size: var(--step-1); font-weight: 600; margin: 0 0 0.75rem; }
+.topic-list ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.topic-list a { color: var(--peacock); }
+.topic { padding-block: 1rem 2rem; }
+.topic h1 { margin-bottom: 0.5rem; }
+.topic-ask { padding-block: 1.5rem 0; border-top: 1px solid var(--line); font-weight: 600; }
+.topic-ask a { color: var(--peacock); }
 
 /* Result */
 .result { padding-block: 1rem 2rem; }

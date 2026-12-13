@@ -65,3 +65,17 @@ Returns one `VerseCard`, or 404. Example id: `BG2.47`.
 
 ## Privacy
 The server never logs question text, only its length and the response type.
+
+## POST /api/feedback
+
+"Did these verses help?" Body: `{"helpful": true, "verse_ids": ["BG2.47"], "answer_type": "answer",
+"guidance_topic": null}` (at most 10 verse ids). Returns 204. Stored as one JSON line per item with
+only the date, yes/no, the known verse ids and the topic: never the question, the IP address or the time.
+File: `SHLOKA_FEEDBACK_FILE` (default `data/feedback/feedback.jsonl`, not in git).
+
+## Topic pages
+
+`GET /topics/` lists topics; `GET /topics/<slug>` is a server-rendered HTML page of Krishna's verses on one
+situation (anger, grief, worry-about-results, restless-mind, envy, duty, feeling-alone, fear, cravings).
+Verses only, no generated text; lists live in `src/shloka/api/topics.py`. `GET /sitemap.xml` and
+`GET /robots.txt` use `SHLOKA_BASE_URL` for absolute links.
