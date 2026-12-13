@@ -5,6 +5,7 @@ Safety by construction: the model's explanation is shown only if it passes every
 """
 
 import logging
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -52,6 +53,8 @@ CHAT_MAX_VERSES = 6   # new + guidance + verses already under discussion
 # the guide still sees the closest verses above this floor, marked as only loosely related.
 CHAT_LOOSE_MIN_SCORE = 0.42
 CHAT_LOOSE_VERSES = 2
+# Development only, never in production: log the text of rejected replies to study the checks.
+LOG_REJECTED = os.environ.get("SHLOKA_LOG_REJECTED") == "1"
 
 
 _SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[BG\d+\.\d+\])*["'”’*)]*""")
@@ -223,6 +226,8 @@ class AnswerService:
             if not problems:
                 return text, "ok", []
             log.warning("explanation rejected (attempt %d): %s", attempt + 1, problems)
+            if LOG_REJECTED:  # development only: the text may echo what the person wrote
+                log.warning("rejected text (attempt %d): %r", attempt + 1, text)
         return None, "withheld", problems
 
     # --- conversation ---

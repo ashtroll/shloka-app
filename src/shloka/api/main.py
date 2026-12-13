@@ -12,6 +12,7 @@ Settings (environment variables):
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
   SHLOKA_WEB_DIR       folder with the frontend to serve at / (default: web/)
   SHLOKA_FEEDBACK_FILE where answer feedback is appended (default: data/feedback/feedback.jsonl)
+  SHLOKA_LOG_REJECTED  1 = log the text of replies the checks reject (development only; never in production)
   SHLOKA_BASE_URL      public site URL for canonical links and the sitemap, e.g. https://example.org
 
 Never point SHLOKA_LLM_URL at a third-party hosted LLM API (project decision D2).
