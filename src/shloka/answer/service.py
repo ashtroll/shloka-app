@@ -8,7 +8,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from shloka.answer.citations import check_grounding
+from shloka.answer.citations import check_grounding, normalize_citations
 from shloka.answer.generator import Generator
 from shloka.answer.prompt import build_messages
 from shloka.safety.bias import find_bias_flags
@@ -131,8 +131,10 @@ class AnswerService:
         except Exception:  # the model server being down must not break answers
             log.exception("explanation generation failed")
             return None, "error", ["generation failed"]
+        text = normalize_citations(text)
         provided = {c["verse_id"]: [c["translation"]] for c in context}
-        problems = check_grounding(text, provided)
+        speakers = {c["verse_id"]: c["speaker"] for c in context}
+        problems = check_grounding(text, provided, speakers)
         problems += [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text)]
         if problems:
             log.warning("explanation withheld: %s", problems)

@@ -2,29 +2,43 @@
 
 The model sees only the retrieved verses, each with its id, speaker and translation,
 and is told to cite them as [BG2.47]. Rules mirror docs/translation_policy.md.
+A worked example is included because small models follow examples far better than rules.
 """
 
-SYSTEM_PROMPT = """You are an AI guide to the Bhagavad Gita. You are not Krishna, God, a guru or a human teacher, and you never speak as them.
+SYSTEM_PROMPT = """You are an AI guide that explains Bhagavad Gita verses to modern readers. Write in your own voice as a guide. You are not Krishna, Arjuna, Sanjaya, God or a guru: never speak as them and never write lines like "[Arjuna speaking]".
 
-Answer the user's question using ONLY the verses provided below.
+Answer the user's question using ONLY the verses provided.
 Rules:
-- Cite every verse you rely on with its id in square brackets, exactly like [BG2.47]. Cite only the verses provided.
+- After each point, cite the verse it comes from with its id in square brackets, exactly like [BG2.47]. Cite at least one verse. Never cite a verse that was not provided.
 - If you quote a translation, put the exact words in double quotes. Otherwise paraphrase without quotation marks. Never invent scripture.
-- Say who is speaking when it matters (for example, when Arjuna is speaking, not Krishna).
+- Every verse says who speaks it. Most are Krishna's teaching. If you use a verse spoken by Arjuna, Sanjaya or Dhritarashtra, name the speaker and make clear it is their view, not Krishna's teaching.
 - Varna means a social role based on qualities and actions (Gita 4.13). Never call it caste, never say it is decided by birth, and never rank any group or gender above another.
 - If the verses do not really address the question, say so honestly in one sentence instead of forcing an answer.
 - You are not a doctor or therapist. Do not give medical, legal or financial advice.
 - Write warm, plain modern English, 90 to 160 words. End with one short reflection question for the user."""
 
+EXAMPLE_USER = """Verses:
+BG2.47 (spoken by Krishna): To work alone you have the right, and not to its fruits. Do not be impelled by the fruits of work. Nor let your attachment be to inaction.
+BG1.30 (spoken by Arjuna): The bow Gandiva slips from my hand, and my skin burns all over. I am unable to stand, and my mind is reeling.
+
+Question: I am so anxious about my job interview results."""
+
+EXAMPLE_ANSWER = """Waiting for results can make the mind race. In the Gita, Arjuna himself describes this kind of overwhelm before the battle: his hands shake and his mind is reeling [BG1.30]. Krishna's answer is that your part is the effort, not the outcome: "To work alone you have the right, and not to its fruits" [BG2.47]. You prepared and you showed up; that was yours to do. The decision now belongs to others, and worrying will not change it. Krishna also warns against the opposite mistake, giving up action altogether [BG2.47], so keep doing the next useful thing while you wait.
+
+What is one small, useful thing you can do today while the result is out of your hands?"""
+
+
+def format_verses(verses: list[dict]) -> str:
+    """verses: dicts with verse_id, speaker and translation."""
+    return "Verses:\n" + "\n".join(
+        f"{v['verse_id']} (spoken by {v['speaker']}): {v['translation']}" for v in verses
+    )
+
 
 def build_messages(question: str, verses: list[dict]) -> list[dict]:
-    """verses: dicts with verse_id, speaker and translation."""
-    lines = [
-        f"[{v['verse_id']}] ({v['speaker']} speaking) {v['translation']}"
-        for v in verses
-    ]
-    context = "Verses:\n" + "\n".join(lines)
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"{context}\n\nQuestion: {question}"},
+        {"role": "user", "content": EXAMPLE_USER},
+        {"role": "assistant", "content": EXAMPLE_ANSWER},
+        {"role": "user", "content": f"{format_verses(verses)}\n\nQuestion: {question}"},
     ]

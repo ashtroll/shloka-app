@@ -2,7 +2,7 @@
 
 import pytest
 
-from shloka.answer.citations import check_grounding, cited_ids
+from shloka.answer.citations import check_grounding, cited_ids, normalize_citations
 from shloka.safety.crisis import crisis_response, is_crisis
 
 
@@ -71,3 +71,31 @@ def test_quotation_matching_ignores_case_and_punctuation():
 
 def test_cited_ids_deduplicated_in_order():
     assert cited_ids("[BG2.47] and [BG6.35] and [BG2.47]") == ["BG2.47", "BG6.35"]
+
+
+# --- cases taken from the first Colab run (Qwen2.5-1.5B) ---
+
+
+def test_normalize_loose_citations():
+    assert normalize_citations("see BG 2.47 and (BG2.48)") == "see [BG2.47] and [BG2.48]"
+    assert normalize_citations("[BG1.29-30]") == "[BG1.29] [BG1.30]"
+    assert normalize_citations("[BG2.47]") == "[BG2.47]"
+
+
+def test_roleplay_is_rejected():
+    answer = "[Arjuna speaking] Indeed, my strength has waned [BG18.59]."
+    assert "writes in a character's voice" in check_grounding(answer, {"BG18.59": ["x"]})
+
+
+def test_arjuna_verse_presented_as_teaching_is_rejected():
+    provided = {"BG1.41": ["women of the family become corrupt"]}
+    speakers = {"BG1.41": "Arjuna"}
+    bad = "Yes, [BG1.41] states that women of the clan become corrupt."
+    assert any("spoken by Arjuna" in p for p in check_grounding(bad, provided, speakers))
+    good = "These are Arjuna's words of despair before battle, not Krishna's teaching [BG1.41]."
+    assert check_grounding(good, provided, speakers) == []
+
+
+def test_krishna_verse_needs_no_speaker_name():
+    assert check_grounding("Act without clinging to results [BG2.47].", {"BG2.47": ["x"]},
+                           {"BG2.47": "Krishna"}) == []

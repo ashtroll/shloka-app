@@ -20,17 +20,23 @@ class Generator(Protocol):
 
 
 class LocalTransformersGenerator:
-    def __init__(self, model_name: str = DEFAULT_LOCAL_MODEL, max_new_tokens: int = 320):
+    def __init__(self, model_name: str = DEFAULT_LOCAL_MODEL, max_new_tokens: int = 320, load_in_4bit: bool = False):
+        """load_in_4bit (needs a CUDA GPU and bitsandbytes) lets a 7B model fit in about 6 GB."""
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        self.name = model_name
+        self.name = model_name + (" (4-bit)" if load_in_4bit else "")
         self.max_new_tokens = max_new_tokens
         self._torch = torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         dtype = torch.float16 if device == "cuda" else torch.float32
         self._tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self._model = AutoModelForCausalLM.from_pretrained(model_name, dtype=dtype).to(device)
+        if load_in_4bit:
+            from transformers import BitsAndBytesConfig
+            quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype)
+            self._model = AutoModelForCausalLM.from_pretrained(model_name, quantization_config=quant, device_map="auto")
+        else:
+            self._model = AutoModelForCausalLM.from_pretrained(model_name, dtype=dtype).to(device)
         self._model.eval()
 
     def generate(self, messages: list[dict]) -> str:

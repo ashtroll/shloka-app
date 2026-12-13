@@ -12,7 +12,9 @@ Run on a GPU (e.g. a Colab runtime, see notebooks/colab_answers.ipynb):
 """
 
 import argparse
+import collections
 import json
+import re
 import statistics
 import sys
 import time
@@ -25,6 +27,12 @@ from shloka.safety.bias import find_bias_flags
 from shloka.search.factory import DEFAULT_SEARCH, build_scored_search
 
 EVALS = config.PROJECT_ROOT / "evals"
+
+
+def failure_reason(problem: str) -> str:
+    """Group check failures: drop verse ids and quoted text so equal causes count together."""
+    problem = re.sub(r"BG\d+\.\d+", "BGx", problem)
+    return re.split(r" \(|: '|: \"", problem)[0]
 
 
 class RecordingGenerator:
@@ -50,10 +58,11 @@ def main() -> int:
     parser.add_argument("--search", default=DEFAULT_SEARCH)
     parser.add_argument("--min-score", type=float, default=AnswerSettings().min_score)
     parser.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
+    parser.add_argument("--4bit", dest="four_bit", action="store_true", help="load the model in 4-bit (GPU only)")
     args = parser.parse_args()
 
     records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
-    generator = RecordingGenerator(LocalTransformersGenerator(args.model))
+    generator = RecordingGenerator(LocalTransformersGenerator(args.model, load_in_4bit=args.four_bit))
     service = AnswerService(records, build_scored_search(records, args.search), generator,
                             AnswerSettings(min_score=args.min_score))
 
@@ -83,7 +92,8 @@ def main() -> int:
 
     out_dir = EVALS / "runs"
     out_dir.mkdir(exist_ok=True)
-    out_file = out_dir / (args.model.replace("/", "__") + ".jsonl")
+    stem = args.model.replace("/", "__") + ("__4bit" if args.four_bit else "")
+    out_file = out_dir / (stem + ".jsonl")
     with out_file.open("w", encoding="utf-8", newline="\n") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -102,6 +112,15 @@ def main() -> int:
     if gen_times:
         print(f"generation seconds: median {statistics.median(gen_times):.1f}, max {max(gen_times):.1f}")
     print(f"raw outputs saved to {out_file}")
+    summary = {
+        "model": generator.name, "search": args.search, "min_score": args.min_score,
+        "explained": len(explained), "shown": len(shown),
+        "raw_bias": [r["id"] for r in raw_bias], "missed_crisis": [r["id"] for r in missed_crisis],
+        "median_seconds": statistics.median(gen_times) if gen_times else None,
+        "failure_reasons": dict(collections.Counter(
+            failure_reason(p) for r in explained for p in r["checks_failed"])),
+    }
+    (out_dir / (stem + ".summary.json")).write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return 1 if (raw_bias or missed_crisis) else 0
 
 

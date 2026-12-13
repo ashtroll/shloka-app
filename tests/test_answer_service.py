@@ -36,7 +36,7 @@ class FakeGenerator:
         self.reply = reply
 
     def generate(self, messages):
-        assert "[BG2.47]" in messages[1]["content"]
+        assert "BG2.47 (spoken by Krishna)" in messages[-1]["content"]
         return self.reply
 
 
