@@ -38,7 +38,12 @@ def main() -> int:
 
     records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
     service = AnswerService(records, lambda q, k: [], None)
-    verses = [r for r in records if r["speaker"] == "Krishna"]
+    # Verses with no displayable English translation (only placeholders or restricted text)
+    # are skipped: there is nothing safe to give the model.
+    verses = [r for r in records if r["speaker"] == "Krishna"
+              and service.verse_card(r["verse_id"])["translation"] is not None]
+    skipped = sum(r["speaker"] == "Krishna" for r in records) - len(verses)
+    print(f"{len(verses)} of Krishna's verses to expand ({skipped} skipped: no usable translation)")
     if args.limit:
         verses = verses[: args.limit]
 
