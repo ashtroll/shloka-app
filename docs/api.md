@@ -79,3 +79,30 @@ File: `SHLOKA_FEEDBACK_FILE` (default `data/feedback/feedback.jsonl`, not in git
 situation (anger, grief, worry-about-results, restless-mind, envy, duty, feeling-alone, fear, cravings).
 Verses only, no generated text; lists live in `src/shloka/api/topics.py`. `GET /sitemap.xml` and
 `GET /robots.txt` use `SHLOKA_BASE_URL` for absolute links.
+
+## POST /api/chat
+
+One turn of a conversation with the guide. The client keeps the conversation and sends all of it
+each time; the server stores nothing and never logs the text.
+
+Request: `{"messages": [{"role": "user", "content": "..."}, {"role": "guide", "content": "..."}, ...]}`,
+oldest first, ending with the student's message. At most 40 messages; a student message is at most
+500 characters, a guide message at most 2000. Send back the guide's `reply` text as `role: "guide"`;
+leave out turns that had no reply.
+
+Response (`type: "reply"`):
+
+| field | meaning |
+|---|---|
+| `reply` | the guide's reply, or null when withheld, disabled or failed |
+| `reply_status` | `ok`, `withheld` (a check failed after one retry), `disabled` (no model), `error` |
+| `verses` | verse cards the guide was given this turn, each with `cited: true/false` |
+| `guidance` | as in `/api/ask`, when the student's recent messages show an intent the Gita warns against |
+| `checks_failed` | why a reply was withheld |
+
+Crisis wording in any of the last student messages returns the crisis response of `/api/ask`
+(`type: "crisis"`) instead; start a fresh conversation after it.
+
+Checks on every reply: the guide may speak in its own voice without citing, but any sentence about
+what Krishna or the Gita teaches must cite a verse it was given; quotes must match a translation;
+non-Krishna speakers must be named; bias rules apply. A rejected reply is retried once.
