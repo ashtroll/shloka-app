@@ -113,7 +113,7 @@ def test_only_recent_history_is_sent():
     history.append(user("latest"))
     messages = build_chat_messages(history, [])
     assert not any("message 0" in m["content"] for m in messages)
-    assert "(none matched" in messages[-1]["content"]
+    assert "(none for this message" in messages[-1]["content"]
 
 
 def test_chat_endpoint():
@@ -173,3 +173,25 @@ def test_verses_that_clear_the_gate_are_not_marked_loose():
     model = ScriptedModel("I hear you. What happened?")
     svc(model).chat([user("a long story about my week")])
     assert "loosely related" not in model.calls[0][-1]["content"]
+
+
+def test_summing_up_right_after_a_cited_sentence_needs_no_citation():
+    text = "Krishna says roles come from qualities and actions [BG4.13]. So, the Gita teaches that roles come from character."
+    assert uncited_claims(text) == []
+    assert uncited_claims("So, the Gita teaches that roles come from character.") != []
+
+
+def test_saying_nothing_about_is_a_denial():
+    from shloka.safety.bias import find_bias_flags
+    text = "So, the verse says nothing about women being sinful."
+    assert uncited_claims(text) == []
+    assert find_bias_flags(text, "Isn't the Gita sexist?") == []
+
+
+def test_quoting_the_example_wording_of_a_verse_shown_in_another_translation_is_grounded():
+    from shloka.answer.prompt import CHAT_EXAMPLE_VERSES
+    example = next(v for v in CHAT_EXAMPLE_VERSES if v["verse_id"] == "BG2.47")
+    words = " ".join(example["translation"].split()[:8])
+    model = ScriptedModel(f'Krishna says "{words}" [BG2.47]. What do you think?')
+    result = svc(model).chat([user("I worry about my results all the time")])
+    assert result["reply_status"] == "ok", result

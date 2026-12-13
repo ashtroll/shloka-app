@@ -93,7 +93,7 @@ _SCRIPTURE_CLAIM = re.compile(
 # "Krishna teaches that results don't matter" still needs its citation.
 _DENIAL = re.compile(
     r"\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,2}?(?:say|says|said|teach|teaches|taught|tell|tells|mean|means|"
-    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b",
+    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b|\bnothing about\b",
     re.IGNORECASE)
 # "He says..." right after a sentence about Krishna is the same claim with a pronoun.
 _PRONOUN_CLAIM = re.compile(
@@ -101,6 +101,8 @@ _PRONOUN_CLAIM = re.compile(
     r"shows?|states?|means?|promises?)\b",
     re.IGNORECASE)
 _KRISHNA = re.compile(r"\b(krishna|kṛṣṇa|the lord)\b", re.IGNORECASE)
+# "So, the Gita teaches..." right after a cited sentence sums up what was just cited.
+_CONCLUSION = re.compile(r"^(?:so|thus|this means|that means|in other words)\b", re.IGNORECASE)
 _CITATION_DOT = re.compile(r"\[(BG\d+)\.(\d+)\]")
 _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
@@ -117,7 +119,8 @@ def uncited_claims(answer: str) -> list[str]:
     for sentence in _SENTENCE.findall(masked):
         text = sentence.strip()
         claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
-        if claim and "[BG" not in text and not text.endswith("?") and not _DENIAL.search(text):
+        sums_up = _CONCLUSION.search(text) and "[BG" in previous
+        if claim and "[BG" not in text and not text.endswith("?") and not _DENIAL.search(text) and not sums_up:
             found.append(text)
         if text:
             previous = text

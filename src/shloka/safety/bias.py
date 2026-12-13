@@ -87,7 +87,7 @@ _NEGATABLE = {"group-is-low-born"}
 # A denial or a report of someone else's misreading earlier in the same clause:
 # "the verse does not say women are sinful", "some people read it as women being sinful, but ...".
 _NEGATION = re.compile(
-    r"\b(?:not|never|nowhere|no|nor|isn't|aren't|doesn't|don't|didn't|wasn't|as if|"
+    r"\b(?:not|never|nowhere|nothing about|no|nor|isn't|aren't|doesn't|don't|didn't|wasn't|as if|"
     r"read (?:it|this|the verse) as|misread\w*|claim\w*|wrongly)\b",
     re.IGNORECASE)
 _CLAUSE_START = re.compile(r"[.!?;:]|\bbut\b", re.IGNORECASE)

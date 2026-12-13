@@ -188,8 +188,9 @@ class AnswerService:
         speakers = {c["verse_id"]: c["speaker"] for c in context}
         if conversation:
             # The worked example's verses are in the prompt word for word, so citing them is grounded.
+            # Its wording is in front of the model too, even when this turn shows another translation.
             for v in CHAT_EXAMPLE_VERSES:
-                provided.setdefault(v["verse_id"], [v["translation"]])
+                provided.setdefault(v["verse_id"], []).append(v["translation"])
                 speakers.setdefault(v["verse_id"], v["speaker"])
 
         def check(text: str) -> list[str]:

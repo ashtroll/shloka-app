@@ -137,7 +137,7 @@ MAX_HISTORY_MESSAGES = 8  # earlier turns are dropped from the model's view (the
 
 
 LOOSE_VERSES_NOTE = "(These verses are only loosely related to the message. Use one only if it truly fits.)"
-NO_VERSES_NOTE = "Verses: (none matched this message closely)"
+NO_VERSES_NOTE = "Verses: (none for this message; reply as a teacher would, without mentioning verses)"
 
 
 def build_chat_messages(history: list[dict], verses: list[dict], instruction: str | None = None,
