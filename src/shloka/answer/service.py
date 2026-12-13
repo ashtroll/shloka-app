@@ -4,6 +4,7 @@ Safety by construction: the model's explanation is shown only if it passes every
 (grounding and bias). Otherwise it is withheld and the user still gets the verses.
 """
 
+import difflib
 import logging
 import os
 import re
@@ -58,6 +59,20 @@ LOG_REJECTED = os.environ.get("SHLOKA_LOG_REJECTED") == "1"
 
 
 _SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[BG\d+\.\d+\])*["'”’*)]*""")
+
+
+_NAMED_VERSE = re.compile(r"\b(?:bg|gita|verse|verses|shloka|sloka)\s*(\d{1,2})[.:](\d{1,3})\b", re.IGNORECASE)
+REPEAT_RATIO = 0.6
+
+
+def named_verses(message: str) -> list[str]:
+    """Verse references in a student's message: "Gita 4.13", "verse 9.32", "BG 2:47"."""
+    return list(dict.fromkeys(f"BG{c}.{v}" for c, v in _NAMED_VERSE.findall(message)))
+
+
+def repeats(reply: str, previous: str) -> bool:
+    """True if a reply is mostly the guide's previous reply again."""
+    return difflib.SequenceMatcher(None, reply, previous, autojunk=False).ratio() >= REPEAT_RATIO
 
 
 def drop_cut_off_ending(text: str) -> str:
@@ -182,8 +197,8 @@ class AnswerService:
         ]
 
     def _generate_checked(self, messages: list[dict], context: list[dict], question: str,
-                          conversation: bool = False,
-                          quotable: list[str] | None = None) -> tuple[str | None, str, list[str]]:
+                          conversation: bool = False, quotable: list[str] | None = None,
+                          previous_reply: str = "") -> tuple[str | None, str, list[str]]:
         """Generate, check every rule, retry once with the reasons. Returns (text, status, problems).
         If the model cites a real verse it was not given, the retry shows it that verse's text, so a
         citation that then passes was made with the verse in front of the model."""
@@ -198,6 +213,8 @@ class AnswerService:
 
         def check(text: str) -> list[str]:
             problems = check_grounding(text, provided, speakers, conversation=conversation, quotable=quotable)
+            if previous_reply and repeats(text, previous_reply):
+                problems.append("repeats your previous reply; answer what the student just said")
             return problems + [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
 
         def add_cited_verses(text: str) -> list[dict]:
@@ -264,6 +281,10 @@ class AnswerService:
             results = [(v, s) for v, s in hits if s >= CHAT_LOOSE_MIN_SCORE][:CHAT_LOOSE_VERSES]
 
         chosen: dict[str, float | None] = {}
+        # A verse the student names ("my family says Gita 4.13 ...") is the one to talk about.
+        for v in named_verses(latest):
+            if v in self._records:
+                chosen.setdefault(v, None)
         if topic is not None:
             for v in topic.verses:
                 if v in self._records:
@@ -283,7 +304,7 @@ class AnswerService:
             messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None,
                                            loose=loose and bool(results))
             reply, status, problems = self._generate_checked(
-                messages, context, latest, conversation=True, quotable=user_turns)
+                messages, context, latest, conversation=True, quotable=user_turns, previous_reply=last_guide)
         cited = cited_ids(reply) if reply else []
         # Show a card for every verse the reply cites, including one the model was shown on its retry
         # or took from the worked example.

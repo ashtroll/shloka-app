@@ -237,3 +237,26 @@ def test_imagined_self_talk_may_be_quoted_but_scripture_may_not():
     assert check_grounding(ok, provided, conversation=True) == []
     bad = 'Krishna says "I am the light in every being" [BG2.47].'
     assert any("quotation" in p for p in check_grounding(bad, provided, conversation=True))
+
+
+@pytest.mark.parametrize("message, ids", [
+    ("My family says Gita 4.13 proves varna is by birth", ["BG4.13"]),
+    ("I read that verse 9.32 calls women sinful, and BG 2:47 too", ["BG9.32", "BG2.47"]),
+    ("I woke at 3:30 and chapter two felt far away", []),
+])
+def test_verses_the_student_names_are_found(message, ids):
+    from shloka.answer.service import named_verses
+    assert named_verses(message) == ids
+
+
+def test_a_named_verse_is_given_to_the_guide():
+    model = ScriptedModel("Let's look at it together. What do you make of it?")
+    result = svc(model, scores=()).chat([user("What does Gita 2.48 mean?")])
+    assert result["verses"][0]["verse_id"] == "BG2.48"
+
+
+def test_repeating_the_previous_reply_is_retried():
+    same = "Krishna says anger clouds judgement [BG2.47]. What would you say calmly?"
+    model = ScriptedModel(same, "Fair point. Then let's look at what you can do next. What is one step?")
+    result = svc(model).chat([user("I am angry at my brother"), guide(same), user("But he started it")])
+    assert result["reply"].startswith("Fair point") and len(model.calls) == 2

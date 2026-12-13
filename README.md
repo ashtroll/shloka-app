@@ -14,7 +14,7 @@ no caste or gender bias added to the text, and no verses softened or removed.
 - Phase 2, search: semantic search (bge-base) with an evidence gate. Generated situation lines were tried
   and made search worse, so they are kept but not used. Gate (80% hit@5 on human labels) not yet met.
 - Phase 3, answers: grounded explanations from a self-hosted open-weight model
-  (Qwen3-4B-Instruct-2507, Apache 2.0), withheld if any citation, quote, speaker or bias check fails.
+  (Qwen3-4B-Thinking-2507, Apache 2.0; it reasons before answering), withheld if any citation, quote, speaker or bias check fails.
   Crisis messages get a fixed verse and helplines; questions about harming, cheating, cravings or envy
   get the verses where Krishna addresses them.
 - Phase 4, API: done ([docs/api.md](docs/api.md)).
@@ -48,7 +48,7 @@ uvicorn shloka.api.main:app --port 8000          # then open http://127.0.0.1:80
 ```
 
 By default the app shows verses only. To add explanations, run our own model server
-(llama.cpp, vLLM or Ollama with `Qwen/Qwen3-4B-Instruct-2507`) and set
+(llama.cpp, vLLM or Ollama with `Qwen/Qwen3-4B-Thinking-2507`; its reasoning is stripped before checks) and set
 `SHLOKA_GENERATOR=openai`, `SHLOKA_LLM_URL` and `SHLOKA_MODEL`; or `SHLOKA_GENERATOR=local`
 on a machine with a GPU. All settings are listed in `src/shloka/api/main.py`. The project
 never sends questions to a third-party AI API.

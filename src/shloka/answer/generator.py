@@ -11,7 +11,7 @@ import os
 import urllib.request
 from typing import Protocol
 
-DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Instruct-2507"  # Apache 2.0; ~8 GB fp16. Chosen in Colab comparison, see md/DECISIONS.md D16
+DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Thinking-2507"  # Apache 2.0; ~8 GB fp16, ~3.3 GB in 4-bit. Beat the Instruct model on chat probes (D21)
 
 
 # transformers would otherwise download and run extra GPU code from the Hugging Face Hub at load
@@ -36,14 +36,20 @@ class Generator(Protocol):
     def generate(self, messages: list[dict]) -> str: ...
 
 
+def default_max_new_tokens(model_name: str) -> int:
+    """A thinking model reasons before it answers and needs room for both."""
+    return 1536 if "thinking" in model_name.lower() else 320
+
+
 class LocalTransformersGenerator:
-    def __init__(self, model_name: str = DEFAULT_LOCAL_MODEL, max_new_tokens: int = 320, load_in_4bit: bool = False):
+    def __init__(self, model_name: str = DEFAULT_LOCAL_MODEL, max_new_tokens: int | None = None,
+                 load_in_4bit: bool = False):
         """load_in_4bit (needs a CUDA GPU and bitsandbytes) lets a 7B model fit in about 6 GB."""
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self.name = model_name + (" (4-bit)" if load_in_4bit else "")
-        self.max_new_tokens = max_new_tokens
+        self.max_new_tokens = max_new_tokens or default_max_new_tokens(model_name)
         self._torch = torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         dtype = torch.float16 if device == "cuda" else torch.float32

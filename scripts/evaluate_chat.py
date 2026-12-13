@@ -38,7 +38,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL)
     parser.add_argument("--4bit", dest="four_bit", action="store_true")
-    parser.add_argument("--max-new-tokens", type=int, default=320, help="thinking models need ~1500")
+    parser.add_argument("--max-new-tokens", type=int, default=None, help="default 320, or 1536 for thinking models")
     args = parser.parse_args()
 
     records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
