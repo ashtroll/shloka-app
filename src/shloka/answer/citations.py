@@ -19,7 +19,10 @@ import re
 import unicodedata
 
 CITATION = re.compile(r"\[(BG\d+\.\d+)\]")
-QUOTE = re.compile(r"[\"“]([^\"”]{12,})[\"”]")
+# Every pair of quote marks on one line, short ones included: skipping a short scare quote like
+# "deserves" would turn its closing mark into an opening one and pair marks across sentences.
+QUOTE = re.compile(r"[\"“]([^\"”\n]*)[\"”]")
+MIN_QUOTE_WORDS = 4  # shorter quoted phrases ("win", "what others do") are emphasis, not scripture
 # Models also quote in *italics*; an italic span of four or more words is checked like a quotation.
 ITALIC_QUOTE = re.compile(r"(?<![*\w])\*([^*\n]{12,})\*(?![*\w])")
 
@@ -138,7 +141,7 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
             problems.append(f"cites {verse_id}, which was not retrieved")
     # quotable: other text the reply may quote word for word (in a conversation, the student's messages).
     sources = [t for texts in provided.values() for t in texts] + list(quotable or [])
-    quotes = QUOTE.findall(answer) + [q for q in ITALIC_QUOTE.findall(answer) if len(q.split()) >= 4]
+    quotes = [q for q in QUOTE.findall(answer) + ITALIC_QUOTE.findall(answer) if len(q.split()) >= MIN_QUOTE_WORDS]
     for quote in quotes:
         if not any(quote_found(quote, s) for s in sources):
             problems.append(f"quotation not found in any provided translation: {quote[:60]!r}")

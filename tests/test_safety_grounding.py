@@ -124,3 +124,23 @@ def test_quote_may_leave_out_a_translators_bracketed_insertion():
     assert quote_found("no yogi whosoever has known these two courses becomes deluded", source)
     assert quote_found("no yogi [One steadfast in meditation.) whosoever has known", source)
     assert not quote_found("no yogi whosoever has ever been deluded", source)
+
+
+def test_short_scare_quotes_do_not_throw_off_quote_pairing():
+    from shloka.answer.citations import check_grounding
+    provided = {"BG2.47": ["To work alone you have the right, and not to its fruits."]}
+    answer = ('Even if he "deserves" it, act well. Krishna says "To work alone you have the right" [BG2.47]. '
+              'Not by "what others do."')
+    assert check_grounding(answer, provided, conversation=True) == []
+
+
+def test_quote_marks_never_pair_across_lines():
+    from shloka.answer.citations import QUOTE
+    assert QUOTE.findall('He said "one\n\nthen "two words here now"') == ["two words here now"]
+
+
+def test_invented_four_word_quote_is_still_caught():
+    from shloka.answer.citations import check_grounding
+    provided = {"BG2.47": ["To work alone you have the right, and not to its fruits."]}
+    problems = check_grounding('Krishna says "fight for your justice always" [BG2.47].', provided, conversation=True)
+    assert any("quotation not found" in p for p in problems)
