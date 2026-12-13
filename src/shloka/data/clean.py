@@ -119,3 +119,42 @@ def clean_record(
         "texts": extract_texts(raw, field_map, sources),
         "provenance": dict(provenance),
     }
+
+
+def add_supplements(records: list[dict], supplements: dict[str, list[dict]], sources: dict[str, dict[str, str]]) -> int:
+    """Add hand-checked translations (data/supplements/<contributor>_*.jsonl) to the records they belong to.
+    Only for verses the source dataset lacks; the texts are added as they are. Returns how many were added."""
+    by_id = {r["verse_id"]: r for r in records}
+    added = 0
+    for contributor_key, rows in sorted(supplements.items()):
+        meta, entries = rows[0]["meta"], rows[1:]
+        for entry in entries:
+            record = by_id.get(entry["verse_id"])
+            if record is None:
+                raise ValueError(f"supplement {contributor_key}: unknown verse {entry['verse_id']}")
+            record["texts"].append({
+                "contributor_key": contributor_key,
+                "author": f"{meta['translator']} ({meta['year']})",
+                "field_type": "et",
+                "kind": "translation",
+                "language": "en",
+                "text": normalize_text(entry["text"]),
+                "is_placeholder": False,
+                "license_status": sources[contributor_key]["status"],
+                "qu_repairs": 0,
+            })
+            record["texts"].sort(key=lambda t: (t["contributor_key"], t["field_type"]))
+            added += 1
+    return added
+
+
+def load_supplements(directory) -> dict[str, list[dict]]:
+    """Read every <contributor>_*.jsonl in the supplements folder: a meta line, then one row per verse."""
+    import json
+    from pathlib import Path
+
+    found: dict[str, list[dict]] = {}
+    for path in sorted(Path(directory).glob("*.jsonl")):
+        with path.open(encoding="utf-8") as f:
+            found[path.stem.split("_")[0]] = [json.loads(line) for line in f if line.strip()]
+    return found

@@ -24,7 +24,7 @@ NO_MATCH_MESSAGE = (
 )
 
 # Translation shown to users, in order of preference (DECISIONS.md D12: Adidevananda is cleanest).
-DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit")
+DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit", "telang")
 
 ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
 

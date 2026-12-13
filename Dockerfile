@@ -15,6 +15,7 @@ RUN pip install -e .
 COPY scripts ./scripts
 COPY web ./web
 COPY data/expansions ./data/expansions
+COPY data/supplements ./data/supplements
 
 # Bake the verse data and the embedding index into the image so start-up is fast and offline.
 RUN python scripts/build_dataset.py \

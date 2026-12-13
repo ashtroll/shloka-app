@@ -17,6 +17,8 @@ SCRIPTURE = "bhagavad_gita"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]  # src/shloka/config.py -> project root
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+# Hand-checked public-domain translations for verses the source dataset lacks (see clean.add_supplements).
+SUPPLEMENTS_DIR = PROJECT_ROOT / "data" / "supplements"
 OUTPUT_FILENAME = "gita_v1.jsonl"
 MANIFEST_FILENAME = "manifest.json"
 

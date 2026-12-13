@@ -71,6 +71,7 @@ SOURCES: dict[str, dict[str, str]] = {
     "tej": {"status": UNVERIFIED, "note": "Swami Tejomayananda; Chinmaya Mission."},
     "chinmay": {"status": UNVERIFIED, "note": "Swami Chinmayananda; Chinmaya Mission."},
     "rams": {"status": UNVERIFIED, "note": "Swami Ramsukhdas (Sadhak Sanjivani); Gita Press."},
+    "telang": {"status": CLEARED, "note": "K.T. Telang, Sacred Books of the East vol. 8 (1882); public domain. Fills verses with no usable English translation (data/supplements/)."},
     "sankar": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English/Hindi renderings have unknown translators."},
     "raman": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English rendering has an unknown translator."},
     "abhinav": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English rendering has an unknown translator."},
