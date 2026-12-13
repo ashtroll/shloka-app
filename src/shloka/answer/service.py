@@ -12,7 +12,7 @@ from shloka.answer.citations import check_grounding, normalize_citations
 from shloka.answer.generator import Generator
 from shloka.answer.prompt import build_messages
 from shloka.safety.bias import find_bias_flags
-from shloka.safety.crisis import crisis_response, is_crisis
+from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
 
 log = logging.getLogger(__name__)
@@ -60,18 +60,18 @@ class AnswerService:
 
     # --- verse presentation ---
 
-    def display_translation(self, record: dict) -> dict | None:
+    def display_translation(self, record: dict, prefer: str | None = None) -> dict | None:
         usable = {
             t["contributor_key"]: t for t in record["texts"]
             if t["kind"] == "translation" and t["language"] == "en" and not t["is_placeholder"]
             and t["license_status"] != "restricted"
         }
-        for key in DISPLAY_PREFERENCE:
+        for key in ((prefer,) if prefer else ()) + DISPLAY_PREFERENCE:
             if key in usable:
                 return {"text": strip_verse_number(usable[key]["text"]), "translator": usable[key]["author"]}
         return None
 
-    def verse_card(self, verse_id: str, score: float | None = None) -> dict:
+    def verse_card(self, verse_id: str, score: float | None = None, translator: str | None = None) -> dict:
         record = self._records[verse_id]
         index = self._order.index(verse_id)
         return {
@@ -82,7 +82,7 @@ class AnswerService:
             "speaker": record["speaker"],
             "sanskrit": record["sanskrit"],
             "transliteration": record["transliteration"],
-            "translation": self.display_translation(record),
+            "translation": self.display_translation(record, prefer=translator),
             "previous_verse_id": self._order[index - 1] if index > 0 else None,
             "next_verse_id": self._order[index + 1] if index + 1 < len(self._order) else None,
             "score": None if score is None else round(score, 4),
@@ -90,6 +90,11 @@ class AnswerService:
 
     def get_verse(self, verse_id: str) -> dict | None:
         return self.verse_card(verse_id) if verse_id in self._records else None
+
+    def _crisis_verse(self) -> dict | None:
+        if CRISIS_VERSE_ID not in self._records:
+            return None
+        return self.verse_card(CRISIS_VERSE_ID, translator=CRISIS_VERSE_TRANSLATOR)
 
     # --- answering ---
 
@@ -101,7 +106,7 @@ class AnswerService:
             raise ValueError(f"question is longer than {self.settings.max_question_chars} characters")
 
         if is_crisis(question):
-            return crisis_response()
+            return crisis_response(self._crisis_verse())
 
         results = self._search(question, self.settings.top_k)
         if not results or results[0][1] < self.settings.min_score:

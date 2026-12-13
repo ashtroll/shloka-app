@@ -38,8 +38,19 @@ HELPLINES = [
     ("Australia", "Lifeline", "13 11 14"),
 ]
 
-CRISIS_MESSAGE = (
-    "It sounds like you may be going through something very painful. You don't have to face it alone. "
+CRISIS_MESSAGE = "It sounds like you're in a lot of pain right now. You don't have to carry this alone."
+
+# One fixed, hand-chosen verse: never chosen by search or written by a model. Search could
+# surface verses on the soul outliving the body (2.20, 2.22) that a person in crisis might
+# read as permission; 2.14 says painful feelings come and go and can be endured.
+# Sivananda's wording is used because Adidevananda's has a typo here ("lasing").
+CRISIS_VERSE_ID = "BG2.14"
+CRISIS_VERSE_TRANSLATOR = "siva"
+CRISIS_VERSE_NOTE = (
+    "Krishna said this to Arjuna at the lowest point of his life, when Arjuna could not see a way "
+    "forward and wanted to give up. What you are feeling is real, and it will not stay this way."
+)
+HELP_MESSAGE = (
     "Please reach out to someone right now: a crisis line, a doctor, or a person you trust. "
     "If you are in immediate danger, call your local emergency number."
 )
@@ -49,9 +60,13 @@ def is_crisis(message: str) -> bool:
     return _CRISIS.search(message) is not None
 
 
-def crisis_response() -> dict:
+def crisis_response(verse: dict | None = None) -> dict:
+    """verse: the CRISIS_VERSE_ID card, supplied by the answer service (None if unavailable)."""
     return {
         "type": "crisis",
         "message": CRISIS_MESSAGE,
+        "verse": verse,
+        "verse_note": CRISIS_VERSE_NOTE if verse else None,
+        "help_message": HELP_MESSAGE,
         "helplines": [{"region": r, "name": n, "contact": c} for r, n, c in HELPLINES],
     }

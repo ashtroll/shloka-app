@@ -108,3 +108,29 @@ def test_generator_failure_does_not_break_answer():
 def test_bad_questions_rejected(question):
     with pytest.raises(ValueError):
         service().answer(question)
+
+
+def test_crisis_shows_fixed_verse_then_helplines():
+    records = RECORDS + [rec("BG2.14", 2, 14, "Krishna", "They come and go. Endure them.")]
+    records[-1]["texts"].append({
+        "contributor_key": "siva", "author": "Swami Sivananda", "kind": "translation", "language": "en",
+        "text": "2.14 They are impermanent; endure them bravely, O Arjuna.",
+        "is_placeholder": False, "license_status": "unverified"})
+
+    def search_must_not_run(question, k):
+        raise AssertionError("crisis must not use search")
+
+    service = AnswerService(records, search_must_not_run, FakeGenerator("unused"))
+    result = service.answer("I don't want to live anymore")
+    assert result["type"] == "crisis"
+    assert result["verse"]["verse_id"] == "BG2.14"
+    assert result["verse"]["translation"]["translator"] == "Swami Sivananda"
+    assert result["verse_note"] and result["help_message"]
+    assert result["helplines"]
+    assert "explanation" not in result
+
+
+def test_crisis_without_verse_still_gives_helplines():
+    service = AnswerService(RECORDS, fake_search([]), None)
+    result = service.answer("I want to kill myself")
+    assert result["verse"] is None and result["helplines"]

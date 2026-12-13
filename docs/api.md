@@ -24,8 +24,9 @@ Response: one of three types.
 
 **`no_match`**: `{"type": "no_match", "message": "...", "verses": []}`
 
-**`crisis`**: `{"type": "crisis", "message": "...", "helplines": [{"region", "name", "contact"}]}`
-The frontend must show this prominently and show no verse.
+**`crisis`**: `{"type": "crisis", "message": "...", "verse": VerseCard | null, "verse_note": "...", "help_message": "...", "helplines": [{"region", "name", "contact"}]}`
+Show in this order: message, the verse with its note, then help_message and every helpline. The verse is
+always BG2.14 (hand-chosen; never from search or a model), and there is never an AI explanation.
 
 ## `GET /api/verses/{verse_id}`
 Returns one `VerseCard`, or 404. Example id: `BG2.47`.

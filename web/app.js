@@ -51,7 +51,7 @@ function speakerNode(verse) {
   });
 }
 
-function verseNode(verse, { withNav = false } = {}) {
+function verseNode(verse, { withNav = false, withLink = true } = {}) {
   const article = el("article", { class: "verse", id: verse.verse_id });
   article.append(speakerNode(verse), sanskritNode(verse), transliterationNode(verse));
   if (verse.translation) {
@@ -67,7 +67,7 @@ function verseNode(verse, { withNav = false } = {}) {
       verse.next_verse_id ? el("a", { href: `#/verse/${verse.next_verse_id}`, text: `Next: ${label(verse.next_verse_id)}` }) : el("span"),
     );
     article.append(nav);
-  } else {
+  } else if (withLink) {
     article.append(el("p", { class: "translator" }, el("a", { href: `#/verse/${verse.verse_id}`, text: "Read this verse in context" })));
   }
   return article;
@@ -111,12 +111,19 @@ function show(...nodes) {
 
 function showAnswer(answer) {
   if (answer.type === "crisis") {
+    // Order: care, one fixed verse to hold on to, then how to get help now.
     const dl = el("dl");
     for (const h of answer.helplines) dl.append(el("dt", { text: `${h.region}: ${h.name}` }), contactNode(h.contact));
-    show(el("div", { class: "crisis", role: "alert" },
+    const box = el("div", { class: "crisis", role: "alert" },
       el("h2", { text: "You don't have to face this alone" }),
-      el("p", { text: answer.message }),
-      dl));
+      el("p", { text: answer.message }));
+    if (answer.verse) {
+      const verse = verseNode(answer.verse, { withLink: false });
+      verse.prepend(el("p", { class: "verse-note", text: answer.verse_note }));
+      box.append(verse);
+    }
+    box.append(el("h3", { text: "Talk to someone now" }), el("p", { text: answer.help_message }), dl);
+    show(box);
     daily.hidden = true;
     return;
   }

@@ -173,6 +173,9 @@ button {
   padding: 1.5rem;
 }
 .crisis h2 { color: var(--alert); font-size: var(--step-2); margin: 0 0 0.75rem; }
+.crisis h3 { font-size: var(--step-1); margin: 1.5rem 0 0.5rem; }
+.crisis .verse { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 1.25rem; }
+.verse-note { font-style: italic; color: var(--ink-soft); margin: 0 0 1rem; }
 .crisis dl { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1.25rem; margin: 1.25rem 0 0; }
 .crisis dt { color: var(--ink-soft); }
 .crisis dd { margin: 0; font-weight: 600; }
@@ -192,7 +195,10 @@ footer.site p { margin: 0 0 0.5rem; max-width: 34rem; }
 
 @media (max-width: 30rem) {
   .ask { padding-block: 2rem 1.5rem; }
-  .crisis dl { grid-template-columns: 1fr; }
+  .crisis h3 { font-size: var(--step-1); margin: 1.5rem 0 0.5rem; }
+.crisis .verse { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 1.25rem; }
+.verse-note { font-style: italic; color: var(--ink-soft); margin: 0 0 1rem; }
+.crisis dl { grid-template-columns: 1fr; }
   .crisis dd { margin-bottom: 0.5rem; }
 }
 
