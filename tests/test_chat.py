@@ -134,3 +134,18 @@ def test_cited_verse_not_given_is_shown_on_retry():
     assert len(model.calls) == 2
     assert "BG2.48 (spoken by Krishna): Evenness of mind" in model.calls[1][-1]["content"]
     assert result["reply_status"] == "ok"  # the retry cited a verse whose text it was given
+
+
+def test_italic_quotes_are_checked_and_multi_sentence_quotes_stay_whole():
+    from shloka.answer.citations import check_grounding
+    provided = {"BG2.47": ["To work alone you have the right, and not to the fruits. Do not be impelled."]}
+    ok = 'Krishna says: *To work alone you have the right, and not to the fruits. Do not be impelled.* [BG2.47]'
+    assert check_grounding(ok, provided, conversation=True) == []
+    bad = "Krishna says *anger is the root of all suffering in this world* [BG2.47]."
+    assert any("quotation not found" in p for p in check_grounding(bad, provided, conversation=True))
+
+
+def test_worked_example_verses_count_as_given_and_get_cards():
+    reply = "Anger clouds the judgement you need [BG2.63]. What happened?"
+    result = svc(ScriptedModel(reply), scores=(("BG2.47", 0.8),)).chat([user("I shouted at my friend today and regret it")])
+    assert result["reply_status"] == "ok"

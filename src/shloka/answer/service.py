@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from shloka.answer.guidance import detect_topic, guidance_instruction
 from shloka.answer.citations import check_grounding, cited_ids, normalize_citations
 from shloka.answer.generator import Generator
-from shloka.answer.prompt import build_chat_messages, build_messages, retry_messages
+from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
@@ -169,6 +169,11 @@ class AnswerService:
         citation that then passes was made with the verse in front of the model."""
         provided = {c["verse_id"]: [c["translation"]] for c in context}
         speakers = {c["verse_id"]: c["speaker"] for c in context}
+        if conversation:
+            # The worked example's verses are in the prompt word for word, so citing them is grounded.
+            for v in CHAT_EXAMPLE_VERSES:
+                provided.setdefault(v["verse_id"], [v["translation"]])
+                speakers.setdefault(v["verse_id"], v["speaker"])
 
         def check(text: str) -> list[str]:
             problems = check_grounding(text, provided, speakers, conversation=conversation, quotable=quotable)
@@ -251,7 +256,11 @@ class AnswerService:
             messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None)
             reply, status, problems = self._generate_checked(
                 messages, context, latest, conversation=True, quotable=user_turns)
-        cited = cited_ids(reply) if reply else set()
+        cited = cited_ids(reply) if reply else []
+        # Show a card for every verse the reply cites, including one the model was shown on its retry
+        # or took from the worked example.
+        known = {v["verse_id"] for v in verses}
+        verses += [self.verse_card(v) for v in cited if v not in known and v in self._records]
         return {
             "type": "reply",
             "reply": reply,

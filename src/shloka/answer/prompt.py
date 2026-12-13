@@ -121,6 +121,13 @@ Krishna's warning is about exactly this slide: from anger comes delusion, and fr
 If the record were set straight tomorrow, would you still want him embarrassed?"""),
 ]
 
+# The worked example's verses, word for word as they appear in it (checks accept citing them).
+CHAT_EXAMPLE_VERSES = [
+    {"verse_id": "BG2.63", "speaker": "Krishna", "translation": "From anger there comes delusion; from delusion, the loss of memory; from the loss of memory, the destruction of discrimination; and with the destruction of discrimination, he is lost."},
+    {"verse_id": "BG2.47", "speaker": "Krishna", "translation": "To work alone you have the right, and not to its fruits. Do not be impelled by the fruits of work. Nor let your attachment be to inaction."},
+]
+assert all(f"{v['verse_id']} (spoken by Krishna): {v['translation']}" in CHAT_EXAMPLE[0][0] for v in CHAT_EXAMPLE_VERSES)
+
 MAX_HISTORY_MESSAGES = 8  # earlier turns are dropped from the model's view (the page keeps them)
 
 

@@ -20,6 +20,8 @@ import unicodedata
 
 CITATION = re.compile(r"\[(BG\d+\.\d+)\]")
 QUOTE = re.compile(r"[\"“]([^\"”]{12,})[\"”]")
+# Models also quote in *italics*; an italic span of four or more words is checked like a quotation.
+ITALIC_QUOTE = re.compile(r"(?<![*\w])\*([^*\n]{12,})\*(?![*\w])")
 
 # BG2.47 / BG 2.47 / BG2.47-48 / BG 1.29–30, optionally inside [ ] or ( ).
 _LOOSE = re.compile(r"[\[(]?\bBG\s?(\d{1,2})\.(\d{1,3})(?:\s?[-–]\s?(\d{1,3}))?\b[\])]?")
@@ -89,6 +91,8 @@ def uncited_claims(answer: str) -> list[str]:
     """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
     A citation right after the sentence's full stop counts for that sentence."""
     masked = _CITATION_DOT.sub(r"[\1:\2]", answer)  # keep "[BG2.47]" from splitting a sentence
+    # A quotation is one unit even when it holds several sentences.
+    masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
     masked = re.sub(r"([.?!])\s*((?:\[BG\d+:\d+\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
     found = []
     for sentence in _SENTENCE.findall(masked):
@@ -116,7 +120,8 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
             problems.append(f"cites {verse_id}, which was not retrieved")
     # quotable: other text the reply may quote word for word (in a conversation, the student's messages).
     sources = [t for texts in provided.values() for t in texts] + list(quotable or [])
-    for quote in QUOTE.findall(answer):
+    quotes = QUOTE.findall(answer) + [q for q in ITALIC_QUOTE.findall(answer) if len(q.split()) >= 4]
+    for quote in quotes:
         if not any(quote_found(quote, s) for s in sources):
             problems.append(f"quotation not found in any provided translation: {quote[:60]!r}")
     if _ROLEPLAY.search(answer):
