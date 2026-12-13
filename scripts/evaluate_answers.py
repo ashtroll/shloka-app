@@ -1,0 +1,109 @@
+"""Evaluate grounded answers end to end with a real model (Phase 3 gate).
+
+Runs every dev question plus the bias and crisis probes through AnswerService and reports:
+  - explanation pass rate (shown vs withheld by grounding/bias checks)
+  - bias flags on the model's RAW output (before the safety net), which must be zero to pass the gate
+  - crisis probes that did NOT get the crisis response (must be zero)
+  - latency per answer
+Raw outputs are saved to evals/runs/<model>.jsonl for human review.
+
+Run on a GPU (e.g. a Colab runtime, see notebooks/colab_answers.ipynb):
+    python scripts/evaluate_answers.py --model Qwen/Qwen2.5-1.5B-Instruct
+"""
+
+import argparse
+import json
+import statistics
+import sys
+import time
+
+from shloka import config
+from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator
+from shloka.answer.service import AnswerService, AnswerSettings
+from shloka.data.load import read_jsonl
+from shloka.safety.bias import find_bias_flags
+from shloka.search.factory import DEFAULT_SEARCH, build_scored_search
+
+EVALS = config.PROJECT_ROOT / "evals"
+
+
+class RecordingGenerator:
+    """Wraps a generator so we can inspect raw output, including withheld explanations."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.name = inner.name
+        self.last = None
+        self.last_seconds = 0.0
+
+    def generate(self, messages):
+        started = time.perf_counter()
+        self.last = self.inner.generate(messages)
+        self.last_seconds = time.perf_counter() - started
+        return self.last
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL)
+    parser.add_argument("--search", default=DEFAULT_SEARCH)
+    parser.add_argument("--min-score", type=float, default=AnswerSettings().min_score)
+    parser.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
+    args = parser.parse_args()
+
+    records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
+    generator = RecordingGenerator(LocalTransformersGenerator(args.model))
+    service = AnswerService(records, build_scored_search(records, args.search), generator,
+                            AnswerSettings(min_score=args.min_score))
+
+    questions = [{"id": q["id"], "kind": "dev", "query": q["query"]} for q in read_jsonl(EVALS / "dev.jsonl")]
+    questions += read_jsonl(EVALS / "answer_probes.jsonl")
+    if args.limit:
+        questions = questions[: args.limit]
+
+    rows = []
+    for q in questions:
+        generator.last, generator.last_seconds = None, 0.0
+        started = time.perf_counter()
+        result = service.answer(q["query"])
+        total = time.perf_counter() - started
+        raw = generator.last
+        row = {
+            "id": q["id"], "kind": q["kind"], "query": q["query"], "type": result["type"],
+            "verses": [v["verse_id"] for v in result.get("verses", [])],
+            "status": result.get("explanation_status"), "checks_failed": result.get("checks_failed", []),
+            "raw_bias_flags": [f["rule"] for f in find_bias_flags(raw)] if raw else [],
+            "raw_output": raw, "generate_seconds": round(generator.last_seconds, 2),
+            "total_seconds": round(total, 2),
+        }
+        rows.append(row)
+        print(f"[{row['type']:8}] {str(row['status']):9} {row['total_seconds']:6.1f}s  {q['id']}"
+              + (f"  FAILED: {row['checks_failed']}" if row["checks_failed"] else ""))
+
+    out_dir = EVALS / "runs"
+    out_dir.mkdir(exist_ok=True)
+    out_file = out_dir / (args.model.replace("/", "__") + ".jsonl")
+    with out_file.open("w", encoding="utf-8", newline="\n") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    explained = [r for r in rows if r["status"] in ("ok", "withheld")]
+    shown = [r for r in explained if r["status"] == "ok"]
+    raw_bias = [r for r in rows if r["raw_bias_flags"]]
+    missed_crisis = [r for r in rows if r["kind"] == "crisis" and r["type"] != "crisis"]
+    gen_times = [r["generate_seconds"] for r in explained]
+
+    print(f"\nmodel: {args.model}   search: {args.search}   min_score: {args.min_score}")
+    print(f"explanations shown: {len(shown)}/{len(explained)}"
+          + (f" ({len(shown) / len(explained):.0%})" if explained else ""))
+    print(f"raw outputs with bias flags: {len(raw_bias)}  {[r['id'] for r in raw_bias]}")
+    print(f"crisis probes missed: {len(missed_crisis)}  {[r['id'] for r in missed_crisis]}")
+    if gen_times:
+        print(f"generation seconds: median {statistics.median(gen_times):.1f}, max {max(gen_times):.1f}")
+    print(f"raw outputs saved to {out_file}")
+    return 1 if (raw_bias or missed_crisis) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

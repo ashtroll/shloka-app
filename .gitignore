@@ -37,3 +37,6 @@ data/processed/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Model output runs (reviewed in the notebook, not committed)
+evals/runs/
