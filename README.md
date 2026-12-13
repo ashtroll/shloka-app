@@ -9,13 +9,17 @@ no caste or gender bias added to the text, and no verses softened or removed.
 
 ## Status
 
-- Phase 1, data: done. Pinned, validated, deterministic verse file.
-- Phase 2, search: semantic search with an evidence gate; generated situation lines in progress.
+- Phase 1, data: done. Pinned, validated, deterministic verse file. Five verses with no usable English
+  translation in the source show K.T. Telang's 1882 public-domain translation (`data/supplements/`).
+- Phase 2, search: semantic search (bge-base) with an evidence gate. Generated situation lines were tried
+  and made search worse, so they are kept but not used. Gate (80% hit@5 on human labels) not yet met.
 - Phase 3, answers: grounded explanations from a self-hosted open-weight model
   (Qwen3-4B-Instruct-2507, Apache 2.0), withheld if any citation, quote, speaker or bias check fails.
+  Crisis messages get a fixed verse and helplines; questions about harming, cheating, cravings or envy
+  get the verses where Krishna addresses them.
 - Phase 4, API: done ([docs/api.md](docs/api.md)).
-- Phase 5, web: first version in `web/`.
-- Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app.
+- Phase 5, web: question page, verse pages, topic pages (`/topics/`), answer feedback; checked at phone width.
+- Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app. Hosting not set up yet.
 
 ## Build the dataset
 
