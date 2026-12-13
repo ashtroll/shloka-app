@@ -47,9 +47,18 @@ def _near(a: str, b: str) -> bool:
     return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
 
 
+# Translator's insertions such as "no yogi [One steadfast in meditation.) whosoever": a quote may leave them out.
+_BRACKETED = re.compile(r"\[[^\]\)]*[\]\)]|\([^)]*\)")
+
+
 def quote_found(quote: str, source: str) -> bool:
-    """True if the quote's words appear consecutively in source, allowing one
-    near-identical word per ten (spelling slips), never a different word."""
+    """True if the quote's words appear consecutively in source, with or without the translator's
+    bracketed insertions, allowing one near-identical word per ten (spelling slips), never a different word."""
+    stripped = _BRACKETED.sub(" ", source)
+    return _found(quote, source) or (stripped != source and _found(quote, stripped))
+
+
+def _found(quote: str, source: str) -> bool:
     q, src = _squash(quote).split(), _squash(source).split()
     if not q:
         return True

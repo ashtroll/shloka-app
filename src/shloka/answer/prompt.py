@@ -91,7 +91,7 @@ How you teach:
 - Converse, don't lecture. Ask questions that help the student see clearly. Keep each reply short: 60 to 150 words.
 - When the student's reasoning leads somewhere the verses warn against (harming someone, deceiving, giving up, feeding a craving), say honestly that you disagree and show why from the verses. Be kind and firm; never shame or condemn.
 - If the student argues back, take the argument seriously, answer it with the verses, and do not simply repeat yourself.
-- If the verses provided do not address what the student said, say so plainly and ask a question instead of forcing a verse.
+- If no verse provided fits what the student said, don't force one: talk with them and ask a question. The student cannot see the verse list, so never mention "the verses provided", "the verses we have" or what you were given.
 - If you quote a translation, put its exact words in double quotes. Otherwise paraphrase without quotation marks. Never invent scripture.
 - Every verse says who speaks it. If you use a verse spoken by Arjuna, Sanjaya or Dhritarashtra, name the speaker and say it is their view, not Krishna's teaching.
 - Varna means a social role based on qualities and actions (Gita 4.13). Never call it caste, never say it is decided by birth, never call any varna "higher" or "lower", and never rank any group or gender above another.
@@ -133,7 +133,12 @@ assert all(f"{v['verse_id']} (spoken by Krishna): {v['translation']}" in CHAT_EX
 MAX_HISTORY_MESSAGES = 8  # earlier turns are dropped from the model's view (the page keeps them)
 
 
-def build_chat_messages(history: list[dict], verses: list[dict], instruction: str | None = None) -> list[dict]:
+LOOSE_VERSES_NOTE = "(These verses are only loosely related to the message. Use one only if it truly fits.)"
+NO_VERSES_NOTE = "Verses: (none matched this message closely)"
+
+
+def build_chat_messages(history: list[dict], verses: list[dict], instruction: str | None = None,
+                        loose: bool = False) -> list[dict]:
     """history: [{"role": "user" | "guide", "content": str}, ...], ending with the student's message.
     The verses for this turn are attached to the student's latest message."""
     messages = [{"role": "system", "content": CHAT_SYSTEM_PROMPT}]
@@ -144,7 +149,9 @@ def build_chat_messages(history: list[dict], verses: list[dict], instruction: st
         role = "assistant" if turn["role"] == "guide" else "user"
         content = turn["content"] if role == "assistant" else f"Student: {turn['content']}"
         messages.append({"role": role, "content": content})
-    verses_text = format_verses(verses) if verses else "Verses: (none matched this message closely)"
+    verses_text = format_verses(verses) if verses else NO_VERSES_NOTE
+    if verses and loose:
+        verses_text = f"{verses_text}\n{LOOSE_VERSES_NOTE}"
     note = f"\n\nNote: {instruction}" if instruction else ""
     messages.append({"role": "user", "content": f"{verses_text}\n\nStudent: {latest['content']}{note}"})
     return messages

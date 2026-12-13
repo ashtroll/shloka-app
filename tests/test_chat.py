@@ -160,3 +160,16 @@ def test_worked_example_verses_count_as_given_and_get_cards():
     reply = "Anger clouds the judgement you need [BG2.63]. What happened?"
     result = svc(ScriptedModel(reply), scores=(("BG2.47", 0.8),)).chat([user("I shouted at my friend today and regret it")])
     assert result["reply_status"] == "ok"
+
+
+def test_when_nothing_clears_the_gate_the_closest_verses_come_marked_as_loose():
+    model = ScriptedModel("I hear you. What happened?")
+    result = svc(model, scores=(("BG2.47", 0.45), ("BG2.63", 0.30))).chat([user("a long story about my week")])
+    assert [v["verse_id"] for v in result["verses"]] == ["BG2.47"]
+    assert "loosely related" in model.calls[0][-1]["content"]
+
+
+def test_verses_that_clear_the_gate_are_not_marked_loose():
+    model = ScriptedModel("I hear you. What happened?")
+    svc(model).chat([user("a long story about my week")])
+    assert "loosely related" not in model.calls[0][-1]["content"]

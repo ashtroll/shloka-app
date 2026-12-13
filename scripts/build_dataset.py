@@ -7,7 +7,7 @@ Exit code 0 on success, 1 if validation finds problems (nothing is written in th
 import sys
 
 from shloka import config
-from shloka.data.clean import add_supplements, assign_speakers, clean_record, load_supplements
+from shloka.data.clean import add_supplements, assign_speakers, clean_record, drop_merged_translations, load_supplements
 from shloka.data.download import download_raw_dataset, sha256_of_file
 from shloka.data.field_map import FIELD_MAP, SOURCES
 from shloka.data.load import read_jsonl
@@ -50,6 +50,8 @@ def main() -> int:
     clean = [clean_record(r, FIELD_MAP, SOURCES, provenance, config.SCRIPTURE) for r in raw_records]
     clean.sort(key=lambda r: verse_sort_key(r["verse_id"]))
     assign_speakers(clean)
+    dropped = drop_merged_translations(clean)
+    print(f"Dropped {len(dropped)} merged translation(s): {', '.join(dropped[:3])}{' ...' if len(dropped) > 3 else ''}")
     supplemented = add_supplements(clean, load_supplements(config.SUPPLEMENTS_DIR), SOURCES)
     print(f"Added {supplemented} supplement translation(s)")
 

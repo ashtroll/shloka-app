@@ -42,3 +42,14 @@ def test_repo_supplements_are_well_formed():
         assert row["edits"], f"{row['verse_id']}: every row lists its edits"
         assert not find_bias_flags(row["text"]), row["verse_id"]
     assert "BG8.1" not in {r["verse_id"] for r in rows}  # see meta.not_included
+
+
+def test_translation_with_merged_sources_is_dropped():
+    from shloka.data.clean import drop_merged_translations
+    merged = {"kind": "translation", "contributor_key": "adi",
+              "text": "8.27 First translation.\n\n8.27 Second translation.\n\n8.27 Word gloss."}
+    single = {"kind": "translation", "contributor_key": "siva", "text": "8.27 Knowing these paths, no Yogi is deluded."}
+    gloss = {"kind": "commentary", "contributor_key": "sankar", "text": "8.27 A.\n\n8.27 B."}
+    records = [{"verse_id": "BG8.27", "texts": [merged, single, gloss]}]
+    assert drop_merged_translations(records) == ["BG8.27:adi"]
+    assert records[0]["texts"] == [single, gloss]

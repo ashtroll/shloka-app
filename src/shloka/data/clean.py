@@ -121,6 +121,26 @@ def clean_record(
     }
 
 
+# In the source dataset, Adidevananda's field for BG8.2-8.28 holds Gambhirananda's translation, a
+# second translation and Shankara's word gloss run together, each block starting "8.x". A translation
+# with a second numbered block is several sources merged under one name, so it is dropped.
+_SECOND_BLOCK = re.compile(r"\n\s*\n\s*\d+\.\d+")
+
+
+def drop_merged_translations(records: list[dict]) -> list[str]:
+    """Remove translations that hold more than one verse-numbered block. Returns "verse:contributor" ids."""
+    dropped = []
+    for record in records:
+        keep = []
+        for text in record["texts"]:
+            if text["kind"] == "translation" and _SECOND_BLOCK.search(text["text"]):
+                dropped.append(f"{record['verse_id']}:{text['contributor_key']}")
+            else:
+                keep.append(text)
+        record["texts"] = keep
+    return dropped
+
+
 def add_supplements(records: list[dict], supplements: dict[str, list[dict]], sources: dict[str, dict[str, str]]) -> int:
     """Add hand-checked translations (data/supplements/<contributor>_*.jsonl) to the records they belong to.
     Only for verses the source dataset lacks; the texts are added as they are. Returns how many were added."""

@@ -48,6 +48,10 @@ MAX_CHAT_MESSAGES = 40
 MAX_GUIDE_CHARS = 2000
 CHAT_NEW_VERSES = 3   # best new search results per turn
 CHAT_MAX_VERSES = 6   # new + guidance + verses already under discussion
+# A long message that tells a story scores lower than a short one. When nothing clears the gate,
+# the guide still sees the closest verses above this floor, marked as only loosely related.
+CHAT_LOOSE_MIN_SCORE = 0.42
+CHAT_LOOSE_VERSES = 2
 
 
 _SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[BG\d+\.\d+\])*["'”’*)]*""")
@@ -247,7 +251,11 @@ class AnswerService:
         topic = next((t for t in (detect_topic(m) for m in reversed(user_turns[-2:])) if t), None)
         # A short reply ("but he deserves it") searches together with what it answers.
         query = latest if len(latest.split()) >= 8 or len(user_turns) == 1 else f"{user_turns[-2]} {latest}"
-        results = [(v, s) for v, s in self._search(query, self.settings.top_k) if s >= self.settings.min_score]
+        hits = self._search(query, self.settings.top_k)
+        results = [(v, s) for v, s in hits if s >= self.settings.min_score]
+        loose = not results and topic is None
+        if loose:
+            results = [(v, s) for v, s in hits if s >= CHAT_LOOSE_MIN_SCORE][:CHAT_LOOSE_VERSES]
 
         chosen: dict[str, float | None] = {}
         if topic is not None:
@@ -266,7 +274,8 @@ class AnswerService:
         reply, status, problems = None, "disabled", []
         if self._generator is not None:
             context = self._context(verses)
-            messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None)
+            messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None,
+                                           loose=loose and bool(results))
             reply, status, problems = self._generate_checked(
                 messages, context, latest, conversation=True, quotable=user_turns)
         cited = cited_ids(reply) if reply else []

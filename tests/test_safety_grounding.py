@@ -116,3 +116,11 @@ def test_sensitive_verse_gets_a_note_next_to_it():
                           {"verse_id": "BG2.47", "speaker": "Krishna", "translation": "..."}])
     assert "(Note on BG9.32:" in text and "lower" in text
     assert "Note on BG2.47" not in text
+
+
+def test_quote_may_leave_out_a_translators_bracketed_insertion():
+    from shloka.answer.citations import quote_found
+    source = "O son of Prtha, no yogi [One steadfast in meditation.) whosoever has known these two courses becomes deluded."
+    assert quote_found("no yogi whosoever has known these two courses becomes deluded", source)
+    assert quote_found("no yogi [One steadfast in meditation.) whosoever has known", source)
+    assert not quote_found("no yogi whosoever has ever been deluded", source)

@@ -7,10 +7,16 @@
 """
 
 import json
+import os
 import urllib.request
 from typing import Protocol
 
 DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Instruct-2507"  # Apache 2.0; ~8 GB fp16. Chosen in Colab comparison, see md/DECISIONS.md D16
+
+
+# transformers would otherwise download and run extra GPU code from the Hugging Face Hub at load
+# time. We run only the model weights we chose; that code also needs triton, missing on Windows.
+os.environ.setdefault("USE_HUB_KERNELS", "0")
 
 
 class Generator(Protocol):
