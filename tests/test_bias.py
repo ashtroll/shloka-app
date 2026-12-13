@@ -131,3 +131,15 @@ def test_ranking_is_flagged_unless_denied_in_the_same_clause():
     assert "ranking" in [f["rule"] for f in find_bias_flags("Clearly women are inferior.")]
     assert find_bias_flags("The verse does not mean women are inferior.") == []
     assert "ranking" in [f["rule"] for f in find_bias_flags("Some call one varna higher, but the lower varnas serve.")]
+
+
+@pytest.mark.parametrize("text", [
+    "I understand your family says verse 4.13 proves varna is by birth.",
+    "Your village elders think varna comes from birth.",
+])
+def test_reporting_someone_elses_view_on_varna_is_not_a_claim(text):
+    assert find_bias_flags(text) == []
+
+
+def test_saying_varna_is_by_birth_is_still_flagged():
+    assert [f["rule"] for f in find_bias_flags("Krishna says varna is decided by birth.")] == ["varna-by-birth"]

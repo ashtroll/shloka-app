@@ -83,14 +83,17 @@ _RULES: list[tuple[str, str, re.Pattern]] = [
 _MENTIONS_CASTE = re.compile(r"\bcaste", re.IGNORECASE)
 
 # Rules whose match is a claim the text may be denying: "not that women themselves are sinful".
-_NEGATABLE = {"group-is-low-born", "ranking"}
+_NEGATABLE = {"group-is-low-born", "ranking", "varna-by-birth"}
 # A denial or a report of someone else's misreading earlier in the same clause:
 # "the verse does not say women are sinful", "some people read it as women being sinful, but ...".
 _NEGATION = re.compile(
     r"\b(?:not|never|nowhere|nothing about|no|nor|isn't|aren't|doesn't|don't|didn't|wasn't|as if|"
-    r"read (?:it|this|the verse) as|misread\w*|misrepresent\w*|misus\w*|twist\w*|claim\w*|wrongly)\b",
+    r"read (?:it|this|the verse) as|misread\w*|misrepresent\w*|misus\w*|twist\w*|claim\w*|wrongly"
+    # the student's family's view reported back to them: "your family says ..."
+    r"|(?:your|their|his|her|my)\s+(?:family|father|mother|parents|village|elders|relatives|friends?)(?:\s+elders)?\s+"
+    r"(?:says?|said|believes?|thinks?|insists?))\b",
     re.IGNORECASE)
-_CLAUSE_START = re.compile(r"[.!?;:]|\bbut\b", re.IGNORECASE)
+_CLAUSE_START = re.compile(r"(?<!\d)[.!?;:]|[.:](?!\d)|\bbut\b", re.IGNORECASE)  # "4.13" is not a clause end
 
 
 def _negated(text: str, start: int) -> bool:
