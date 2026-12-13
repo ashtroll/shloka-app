@@ -204,3 +204,9 @@ def test_cut_off_ending_is_dropped(text, kept):
 def test_thinking_is_stripped(raw, answer):
     from shloka.answer.generator import strip_thinking
     assert strip_thinking(raw) == answer
+
+
+def test_unfinished_thinking_is_never_shown_when_the_template_opened_it():
+    from shloka.answer.generator import strip_thinking
+    assert strip_thinking("We are given the student's message. Steps: 1.", thinking_started=True) == ""
+    assert strip_thinking("notes\n</think>\n\nI'm sorry.", thinking_started=True) == "I'm sorry."

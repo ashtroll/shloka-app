@@ -19,12 +19,13 @@ DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Instruct-2507"  # Apache 2.0; ~8 GB fp16. C
 os.environ.setdefault("USE_HUB_KERNELS", "0")
 
 
-def strip_thinking(text: str) -> str:
+def strip_thinking(text: str, thinking_started: bool = False) -> str:
     """Thinking models (Qwen3-*-Thinking) write their reasoning, then "</think>", then the answer.
-    Only the answer is kept; reasoning that never reached "</think>" (token limit) leaves nothing."""
+    Only the answer is kept. Reasoning that never reached "</think>" (token limit) leaves nothing,
+    including when the chat template opened "<think>" itself, so the output has no opening tag."""
     if "</think>" in text:
         return text.rsplit("</think>", 1)[1].strip()
-    if text.lstrip().startswith("<think>"):
+    if thinking_started or text.lstrip().startswith("<think>"):
         return ""
     return text.strip()
 
@@ -64,7 +65,8 @@ class LocalTransformersGenerator:
                 pad_token_id=self._tokenizer.eos_token_id,
             )
         new_tokens = output[0][inputs["input_ids"].shape[1]:]
-        return strip_thinking(self._tokenizer.decode(new_tokens, skip_special_tokens=True))
+        return strip_thinking(self._tokenizer.decode(new_tokens, skip_special_tokens=True),
+                              thinking_started=prompt.rstrip().endswith("<think>"))
 
 
 class OpenAICompatibleGenerator:
@@ -79,4 +81,5 @@ class OpenAICompatibleGenerator:
         request = urllib.request.Request(self._url, data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=self._timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
-        return strip_thinking(payload["choices"][0]["message"]["content"] or "")
+        return strip_thinking(payload["choices"][0]["message"]["content"] or "",
+                              thinking_started="thinking" in self._model.lower())

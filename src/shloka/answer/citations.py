@@ -42,7 +42,10 @@ def normalize_citations(answer: str) -> str:
 
 
 def _squash(text: str) -> str:
-    text = unicodedata.normalize("NFC", text).lower()
+    """Lowercase words without punctuation or diacritics, with "h" dropped, so the spellings of one
+    Sanskrit word match: Shudras/Sudras, Vaishyas/Vaisyas, Prtha/Pṛthā."""
+    text = unicodedata.normalize("NFD", text).lower()
+    text = "".join(c for c in text if not unicodedata.combining(c)).replace("h", "")
     return re.sub(r"[^\w]+", " ", text).strip()
 
 
@@ -54,9 +57,16 @@ def _near(a: str, b: str) -> bool:
 _BRACKETED = re.compile(r"\[[^\]\)]*[\]\)]|\([^)]*\)")
 
 
+_ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…)\s*")
+
+
 def quote_found(quote: str, source: str) -> bool:
     """True if the quote's words appear consecutively in source, with or without the translator's
-    bracketed insertions, allowing one near-identical word per ten (spelling slips), never a different word."""
+    bracketed insertions, allowing one near-identical word per ten (spelling slips), never a different word.
+    A quote that skips words with "..." must match part by part."""
+    parts = [p for p in _ELLIPSIS.split(quote) if _squash(p)]
+    if len(parts) > 1:
+        return all(quote_found(p, source) for p in parts)
     stripped = _BRACKETED.sub(" ", source)
     return _found(quote, source) or (stripped != source and _found(quote, stripped))
 

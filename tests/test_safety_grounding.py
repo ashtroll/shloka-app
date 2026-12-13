@@ -144,3 +144,11 @@ def test_invented_four_word_quote_is_still_caught():
     provided = {"BG2.47": ["To work alone you have the right, and not to its fruits."]}
     problems = check_grounding('Krishna says "fight for your justice always" [BG2.47].', provided, conversation=True)
     assert any("quotation not found" in p for p in problems)
+
+
+def test_quote_matches_across_sanskrit_spellings_and_ellipses():
+    from shloka.answer.citations import quote_found
+    source = "By taking refuge in Me even men of evil birth, women, Vaisyas and also Sudras attain the supreme state."
+    assert quote_found("men of evil birth, women, Vaishyas and also Shudras", source)
+    assert quote_found("By taking refuge in Me... Vaisyas and also Sudras attain the supreme state", source)
+    assert not quote_found("By taking refuge in Me... all women are of evil birth", source)
