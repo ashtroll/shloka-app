@@ -6,7 +6,10 @@ import pytest
 
 from shloka.eval.metrics import hit_at_k, ndcg_at_k, recall_at_k, reciprocal_rank
 from shloka.search.bm25 import BM25Index, tokenize
-from shloka.search.corpus import SearchDocument, build_documents, strip_verse_number
+import numpy as np
+
+from shloka.search.corpus import SearchDocument, build_documents, build_translation_documents, strip_verse_number
+from shloka.search.semantic import best_per_verse
 from shloka.search.fusion import reciprocal_rank_fusion
 
 
@@ -39,6 +42,21 @@ def test_build_documents_keeps_only_usable_english_translations():
 def test_build_documents_falls_back_to_sanskrit():
     [doc] = build_documents([{"verse_id": "BG1.1", "sanskrit": "धर्मक्षेत्रे", "texts": []}])
     assert doc.text == "धर्मक्षेत्रे"
+
+
+def test_translation_documents_one_per_translation():
+    record = {"verse_id": "BG2.47", "sanskrit": "x", "texts": [
+        text("adi", "2.47 To work alone"), text("siva", "2.47 Thy right is to work"),
+    ]}
+    docs = build_translation_documents([record])
+    assert docs == [SearchDocument("BG2.47", "To work alone"), SearchDocument("BG2.47", "Thy right is to work")]
+
+
+def test_best_per_verse_keeps_each_verses_top_score():
+    ids = ["A", "A", "B", "C"]
+    scores = np.array([0.2, 0.9, 0.5, 0.5])
+    assert best_per_verse(ids, scores, k=3) == [("A", 0.9), ("B", 0.5), ("C", 0.5)]
+    assert best_per_verse(ids, scores, k=1) == [("A", 0.9)]
 
 
 # --- BM25 ---

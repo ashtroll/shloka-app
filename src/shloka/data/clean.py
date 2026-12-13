@@ -69,6 +69,38 @@ def extract_texts(
     return texts
 
 
+# Speaker headings: a line that is only "<name> uvāca" ("<name> said").
+# Narrative uses such as "tam uvāca" ("said to him") are not headings and don't match.
+_SPEAKER_HEADINGS = {
+    "धृतराष्ट्र उवाच": "Dhritarashtra",
+    "सञ्जय उवाच": "Sanjaya",
+    "अर्जुन उवाच": "Arjuna",
+    "श्रीभगवानुवाच": "Krishna",
+}
+SPEAKERS = frozenset(_SPEAKER_HEADINGS.values())
+_HEADING_LINE = re.compile(r"^\s*(" + "|".join(map(re.escape, _SPEAKER_HEADINGS)) + r")\s*\|*\s*$")
+
+
+def speaker_heading(sanskrit: str) -> str | None:
+    """The speaker named by a heading line in this verse, if any (the last one wins)."""
+    found = None
+    for line in sanskrit.split("\n"):
+        match = _HEADING_LINE.match(line)
+        if match:
+            found = _SPEAKER_HEADINGS[match.group(1)]
+    return found
+
+
+def assign_speakers(records: list[dict]) -> None:
+    """Set record["speaker"] on verse-ordered records: each heading's speaker carries forward."""
+    current = None
+    for record in records:
+        current = speaker_heading(record["sanskrit"]) or current
+        if current is None:
+            raise ValueError(f"{record['verse_id']}: no speaker heading before this verse")
+        record["speaker"] = current
+
+
 def clean_record(
     raw: dict,
     field_map: dict[tuple[str, str], dict[str, str]],

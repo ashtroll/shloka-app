@@ -93,6 +93,7 @@ _CLEAN_SCHEMA = {
     "verse": int,
     "sanskrit": str,
     "transliteration": str,
+    "speaker": str,
     "texts": list,
     "provenance": dict,
 }

@@ -25,17 +25,30 @@ def strip_verse_number(text: str) -> str:
     return _VERSE_NUMBER_PREFIX.sub("", text, count=1)
 
 
+def _usable_translations(record: dict, language: str) -> list[str]:
+    return [
+        strip_verse_number(t["text"])
+        for t in record["texts"]
+        if t["kind"] == TRANSLATION
+        and t["language"] == language
+        and not t["is_placeholder"]
+        and t["license_status"] != RESTRICTED
+    ]
+
+
 def build_documents(records: list[dict], language: str = "en") -> list[SearchDocument]:
     """One document per verse: its usable translations joined, or the Sanskrit if there are none."""
+    return [
+        SearchDocument(r["verse_id"], " ".join(_usable_translations(r, language)) or r["sanskrit"])
+        for r in records
+    ]
+
+
+def build_translation_documents(records: list[dict], language: str = "en") -> list[SearchDocument]:
+    """One document per translation (several per verse). A verse scores as its best-matching
+    translation, so one clear rendering isn't diluted by others."""
     documents = []
     for record in records:
-        parts = [
-            strip_verse_number(t["text"])
-            for t in record["texts"]
-            if t["kind"] == TRANSLATION
-            and t["language"] == language
-            and not t["is_placeholder"]
-            and t["license_status"] != RESTRICTED
-        ]
-        documents.append(SearchDocument(record["verse_id"], " ".join(parts) or record["sanskrit"]))
+        parts = _usable_translations(record, language) or [record["sanskrit"]]
+        documents.extend(SearchDocument(record["verse_id"], text) for text in parts)
     return documents

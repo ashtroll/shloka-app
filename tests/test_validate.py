@@ -22,6 +22,7 @@ def clean(verse_id="BG1.1", chapter=1, verse=1):
         "verse": verse,
         "sanskrit": "धर्मक्षेत्रे",
         "transliteration": "dharmakṣetre",
+        "speaker": "Dhritarashtra",
         "texts": [{
             "contributor_key": "siva", "author": "Swami Sivananda", "field_type": "et",
             "kind": "translation", "language": "en", "text": "1.1 Dhritarashtra said",

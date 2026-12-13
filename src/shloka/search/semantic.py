@@ -1,7 +1,8 @@
 """Meaning-based search: verses and questions become vectors; nearby vectors mean similar meaning.
 
-Embeddings are cached on disk, keyed by the model name and a hash of the documents,
-so they are recomputed only when the text or the model changes.
+Several documents may share a verse id (one per translation); a verse then scores as its
+best-matching document. Embeddings are cached on disk, keyed by the model name and a hash
+of the documents, so they are recomputed only when the text or the model changes.
 """
 
 import hashlib
@@ -20,11 +21,30 @@ def documents_fingerprint(documents: list[SearchDocument], model_name: str) -> s
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
+def best_per_verse(verse_ids: list[str], scores: np.ndarray, k: int) -> list[tuple[str, float]]:
+    """Keep each verse's highest score; return the top-k verses, ties in document order."""
+    best: dict[str, float] = {}
+    for i in sorted(range(len(scores)), key=lambda i: (-float(scores[i]), i)):
+        verse_id = verse_ids[i]
+        if verse_id not in best:
+            best[verse_id] = float(scores[i])
+            if len(best) == k:
+                break
+    return list(best.items())
+
+
 class SemanticIndex:
-    def __init__(self, documents: list[SearchDocument], model_name: str = DEFAULT_MODEL, cache_dir: Path | None = None):
+    def __init__(
+        self,
+        documents: list[SearchDocument],
+        model_name: str = DEFAULT_MODEL,
+        cache_dir: Path | None = None,
+        query_prefix: str = "",
+    ):
         from sentence_transformers import SentenceTransformer  # heavy import, only when used
 
         self.verse_ids = [d.verse_id for d in documents]
+        self.query_prefix = query_prefix
         self._model = SentenceTransformer(model_name)
         cache = None
         if cache_dir is not None:
@@ -34,15 +54,13 @@ class SemanticIndex:
         else:
             self._embeddings = self._model.encode(
                 [d.text for d in documents], convert_to_numpy=True, normalize_embeddings=True,
-                show_progress_bar=False,
+                show_progress_bar=False, batch_size=64,
             ).astype(np.float32)
             if cache is not None:
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 np.save(cache, self._embeddings)
 
     def search(self, query: str, k: int = 10) -> list[tuple[str, float]]:
-        """Top-k (verse_id, cosine similarity), best first; ties keep corpus order."""
-        q = self._model.encode([query], convert_to_numpy=True, normalize_embeddings=True)[0]
-        scores = self._embeddings @ q
-        order = sorted(range(len(scores)), key=lambda i: (-float(scores[i]), i))[:k]
-        return [(self.verse_ids[i], float(scores[i])) for i in order]
+        """Top-k (verse_id, cosine similarity), best first."""
+        q = self._model.encode([self.query_prefix + query], convert_to_numpy=True, normalize_embeddings=True)[0]
+        return best_per_verse(self.verse_ids, self._embeddings @ q, k)
