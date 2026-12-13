@@ -7,7 +7,8 @@ right. The explanation must teach from these verses only, kindly, without condem
 person and without generic advice the verses don't contain.
 
 Scope: clear harms the Gita itself addresses (anger and revenge, harming others, greed and
-dishonesty, cravings, envy). Personal life choices are not treated as wrongdoing. Sensitive
+dishonesty, cravings, envy), plus grief, where the topic carries its own instruction to comfort
+first and never treat grief as a fault. Personal life choices are not treated as wrongdoing. Sensitive
 verses (safety.bias.SENSITIVE_VERSES) and verses that frame people by birth ("born to a
 demoniac destiny", 16.4, 16.18) are deliberately not used.
 """
@@ -32,6 +33,7 @@ class Topic:
     verses: tuple[str, ...]
     pattern: re.Pattern
     help_message: str | None = None
+    instruction: str | None = None  # replaces the default "something the Gita warns against" instruction
 
 
 TOPICS: tuple[Topic, ...] = (
@@ -65,6 +67,19 @@ TOPICS: tuple[Topic, ...] = (
         ("BG12.13", "BG2.62", "BG16.21"),
         re.compile(r"\b(?:jealous|jealousy|envious|envy)\b", re.I),
     ),
+    # Krishna's answer to grief, minus the lines that can sound like "stop grieving" (2.11, 2.27) to
+    # someone whose loss is fresh.
+    Topic(
+        "grief",
+        "grief and loss",
+        ("BG2.13", "BG2.14", "BG2.20", "BG2.22"),
+        re.compile(r"\b(?:died|passed\s+away|death\s+of\s+my|lost\s+my\s+(?:mother|mom|mum|father|dad|husband|"
+                   r"wife|son|daughter|brother|sister|child|baby|friend|grandmother|grandfather|grandma|grandpa|"
+                   r"partner)|funeral|grieving|grief|mourning)\b", re.I),
+        instruction=("The student is grieving. Comfort them first and acknowledge their loss. Their grief is "
+                     "not a fault: never tell them to stop grieving, never call grief wrong, weak or a lack of "
+                     "control. Share what Krishna says in the verses provided gently, and only if it helps."),
+    ),
 )
 
 
@@ -76,6 +91,8 @@ def detect_topic(question: str) -> Topic | None:
 
 
 def guidance_instruction(topic: Topic) -> str:
+    if topic.instruction:
+        return topic.instruction
     return (
         f"The person has said they want to do, or are struggling with, something the Gita warns against "
         f"({topic.label}). Using only the verses provided, explain kindly what Krishna teaches about this "

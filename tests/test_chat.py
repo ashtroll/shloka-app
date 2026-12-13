@@ -203,3 +203,18 @@ def test_reporting_a_misuse_is_not_a_claim_or_bias():
             "as if women are of evil birth.")
     assert uncited_claims(text) == []
     assert find_bias_flags(text, "Isn't the Gita sexist?") == []
+
+
+@pytest.mark.parametrize("message", ["My mother died last month and I can't stop crying.",
+                                     "I lost my father and the grief won't stop"])
+def test_grief_brings_krishnas_verses_on_grief_and_a_comforting_instruction(message):
+    model = ScriptedModel("I'm so sorry. What was she like?")
+    result = svc(model).chat([user(message)])
+    assert result["guidance"]["topic"] == "grief"
+    assert "never tell them to stop grieving" in model.calls[0][-1]["content"]
+    assert "warns against" not in model.calls[0][-1]["content"]
+
+
+def test_revenge_still_outranks_grief():
+    from shloka.answer.guidance import detect_topic
+    assert detect_topic("my father died and I want revenge on the driver").id == "harm"
