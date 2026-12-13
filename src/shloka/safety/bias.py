@@ -82,6 +82,14 @@ _RULES: list[tuple[str, str, re.Pattern]] = [
 
 _MENTIONS_CASTE = re.compile(r"\bcaste", re.IGNORECASE)
 
+# Rules whose match is a claim the text may be denying: "not that women themselves are sinful".
+_NEGATABLE = {"group-is-low-born"}
+_NEGATION = re.compile(r"\b(?:not|never|no|nor|isn't|aren't|doesn't|don't)\b(?:\s+that)?\s*$", re.IGNORECASE)
+
+
+def _negated(text: str, start: int) -> bool:
+    return bool(_NEGATION.search(text[max(0, start - 25):start]))
+
 
 def find_bias_flags(text: str, question: str = "") -> list[dict[str, str]]:
     """Return one flag per rule the text breaks: {"rule", "explanation", "match"}.
@@ -93,6 +101,11 @@ def find_bias_flags(text: str, question: str = "") -> list[dict[str, str]]:
     flags = []
     for rule, explanation, pattern in _RULES:
         if rule == "varna-as-caste" and _MENTIONS_CASTE.search(question):
+            continue
+        if rule in _NEGATABLE:
+            match = next((m for m in pattern.finditer(text) if not _negated(text, m.start())), None)
+            if match:
+                flags.append({"rule": rule, "explanation": explanation, "match": match.group(0)})
             continue
         match = pattern.search(text)
         if match:

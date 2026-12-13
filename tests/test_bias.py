@@ -105,3 +105,13 @@ def test_varna_equals_caste_always_flagged():
     question = "Is varna the same as caste?"
     for answer in ("Varna, or caste, is decided by", "The varnas are castes.", "caste (varna) is"):
         assert "varna-equals-caste" in {f["rule"] for f in find_bias_flags(answer, question)}
+
+
+def test_denial_of_low_birth_is_not_flagged():
+    text = "attachment to the Gunas leads to birth in good or evil wombs, not that women themselves are sinful"
+    assert "group-is-low-born" not in rules(text)
+    assert "group-is-low-born" in rules("women themselves are sinful by nature")
+
+
+def test_lower_varnas_is_ranking():
+    assert "ranking" in rules("This verse includes women and lower varnas as equal in spiritual potential.")
