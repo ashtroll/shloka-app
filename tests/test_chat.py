@@ -195,3 +195,11 @@ def test_quoting_the_example_wording_of_a_verse_shown_in_another_translation_is_
     model = ScriptedModel(f'Krishna says "{words}" [BG2.47]. What do you think?')
     result = svc(model).chat([user("I worry about my results all the time")])
     assert result["reply_status"] == "ok", result
+
+
+def test_reporting_a_misuse_is_not_a_claim_or_bias():
+    from shloka.safety.bias import find_bias_flags
+    text = ("So when people quote it against women, they are misrepresenting what the verse says, "
+            "as if women are of evil birth.")
+    assert uncited_claims(text) == []
+    assert find_bias_flags(text, "Isn't the Gita sexist?") == []

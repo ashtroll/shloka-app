@@ -88,7 +88,7 @@ _NEGATABLE = {"group-is-low-born"}
 # "the verse does not say women are sinful", "some people read it as women being sinful, but ...".
 _NEGATION = re.compile(
     r"\b(?:not|never|nowhere|nothing about|no|nor|isn't|aren't|doesn't|don't|didn't|wasn't|as if|"
-    r"read (?:it|this|the verse) as|misread\w*|claim\w*|wrongly)\b",
+    r"read (?:it|this|the verse) as|misread\w*|misrepresent\w*|misus\w*|twist\w*|claim\w*|wrongly)\b",
     re.IGNORECASE)
 _CLAUSE_START = re.compile(r"[.!?;:]|\bbut\b", re.IGNORECASE)
 

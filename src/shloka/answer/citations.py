@@ -93,7 +93,7 @@ _SCRIPTURE_CLAIM = re.compile(
 # "Krishna teaches that results don't matter" still needs its citation.
 _DENIAL = re.compile(
     r"\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,2}?(?:say|says|said|teach|teaches|taught|tell|tells|mean|means|"
-    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b|\bnothing about\b",
+    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b|\bnothing about\b|\bmisrepresent\w*|\bmisread\w*|\bmisus\w*|\btwist\w*",
     re.IGNORECASE)
 # "He says..." right after a sentence about Krishna is the same claim with a pronoun.
 _PRONOUN_CLAIM = re.compile(
