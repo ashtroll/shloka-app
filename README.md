@@ -9,8 +9,13 @@ no caste or gender bias added to the text, and no verses softened or removed.
 
 ## Status
 
-Phase 1 (data foundation) is complete: a pinned, validated, deterministic verse file.
-Next: search and evaluation.
+- Phase 1, data: done. Pinned, validated, deterministic verse file.
+- Phase 2, search: semantic search with an evidence gate; generated situation lines in progress.
+- Phase 3, answers: grounded explanations from a self-hosted open-weight model
+  (Qwen3-4B-Instruct-2507, Apache 2.0), withheld if any citation, quote, speaker or bias check fails.
+- Phase 4, API: done ([docs/api.md](docs/api.md)).
+- Phase 5, web: first version in `web/`.
+- Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app.
 
 ## Build the dataset
 
@@ -30,6 +35,28 @@ verses where caste and gender bias usually enters.
 The build downloads a pinned revision of the source dataset, validates it, cleans it
 and writes `data/processed/gita_v1.jsonl` plus `manifest.json`. Running it twice gives
 byte-identical output (same `output_sha256`).
+
+## Run the app
+
+```bash
+python scripts/build_dataset.py                  # once
+uvicorn shloka.api.main:app --port 8000          # then open http://127.0.0.1:8000
+```
+
+By default the app shows verses only. To add explanations, run our own model server
+(llama.cpp, vLLM or Ollama with `Qwen/Qwen3-4B-Instruct-2507`) and set
+`SHLOKA_GENERATOR=openai`, `SHLOKA_LLM_URL` and `SHLOKA_MODEL`; or `SHLOKA_GENERATOR=local`
+on a machine with a GPU. All settings are listed in `src/shloka/api/main.py`. The project
+never sends questions to a third-party AI API.
+
+With Docker: `docker build -t shloka . && docker run -p 8000:8000 shloka`.
+
+## Evaluate on a GPU (Google Colab)
+
+- `notebooks/colab_answers.ipynb` compares answer models on the dev questions plus bias
+  and crisis probes (`scripts/evaluate_answers.py`).
+- `notebooks/colab_expand.ipynb` generates the situation lines used by search
+  (`scripts/expand_documents.py`).
 
 ## Data and licensing
 
