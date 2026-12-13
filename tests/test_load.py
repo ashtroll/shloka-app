@@ -1,7 +1,25 @@
-"""Tests for shloka.data.load. Plan: Part 2.
+"""Tests for shloka.data.load."""
 
-Tests to write:
-    - two valid lines plus a blank line give a list of 2 dicts
-    - an invalid JSON line raises ValueError that names the line number
-    - a valid JSON line that is not an object (e.g. a list) raises ValueError
-"""
+import pytest
+
+from shloka.data.load import read_jsonl
+
+
+def test_reads_objects_and_skips_blank_lines(tmp_path):
+    path = tmp_path / "ok.jsonl"
+    path.write_text('{"a": 1}\n\n{"b": "धर्म"}\n', encoding="utf-8")
+    assert read_jsonl(path) == [{"a": 1}, {"b": "धर्म"}]
+
+
+def test_invalid_json_names_the_line(tmp_path):
+    path = tmp_path / "bad.jsonl"
+    path.write_text('{"a": 1}\n{"a": \n', encoding="utf-8")
+    with pytest.raises(ValueError, match="line 2"):
+        read_jsonl(path)
+
+
+def test_non_object_line_is_rejected(tmp_path):
+    path = tmp_path / "list.jsonl"
+    path.write_text('{"a": 1}\n[1, 2]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="line 2 is not a JSON object"):
+        read_jsonl(path)
