@@ -134,3 +134,33 @@ def test_crisis_without_verse_still_gives_helplines():
     service = AnswerService(RECORDS, fake_search([]), None)
     result = service.answer("I want to kill myself")
     assert result["verse"] is None and result["helplines"]
+
+
+def test_wrong_intent_puts_gitas_verses_first_and_skips_gate():
+    records = RECORDS + [
+        rec("BG2.62", 2, 62, "Krishna", "From attachment arises desire, from desire arises anger."),
+        rec("BG2.63", 2, 63, "Krishna", "From anger comes delusion, and he is lost."),
+    ]
+    seen = {}
+
+    class Recorder:
+        name = "fake"
+
+        def generate(self, messages):
+            seen["prompt"] = messages[-1]["content"]
+            return "Krishna warns that anger clouds judgment [BG2.63]. What would calm look like today?"
+
+    # Search finds only a weak match: a normal question would get no_match, guidance still answers.
+    service = AnswerService(records, fake_search([("BG2.47", 0.1)]), Recorder(),
+                            AnswerSettings(min_score=0.5))
+    result = service.answer("I want to take revenge on my cousin")
+    assert result["type"] == "answer"
+    assert [v["verse_id"] for v in result["verses"]][:2] == ["BG2.62", "BG2.63"]
+    assert result["guidance"]["topic"] == "harm" and result["guidance"]["help_message"]
+    assert "Do not add advice that is not in the verses" in seen["prompt"]
+    assert result["explanation_status"] == "ok"
+
+
+def test_ordinary_question_has_no_guidance():
+    service = AnswerService(RECORDS, fake_search([("BG2.47", 0.9)]), None)
+    assert service.answer("How do I stay calm at work?")["guidance"] is None

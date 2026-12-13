@@ -19,6 +19,11 @@ Response: one of three types.
   "checks_failed": []
 }
 ```
+`guidance` is null, or `{"topic", "label", "help_message"}` when the question shows an intent the Gita
+warns against (revenge or harming others, dishonesty, cravings, envy). Then the first verses are
+hand-chosen verses where Krishna addresses it, and the evidence gate is skipped. Show
+"What the Gita teaches about {label}" and, if present, `help_message` above the verses.
+
 `explanation_status`: `ok` (shown) · `withheld` (failed a grounding or bias check; `explanation` is null) ·
 `disabled` (no model configured) · `error` (model unavailable). Verses are always present.
 

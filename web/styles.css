@@ -181,6 +181,7 @@ button {
 .crisis dd { margin: 0; font-weight: 600; }
 
 .error { color: var(--alert); }
+.help-note { border-left: 3px solid var(--alert); padding-left: 1rem; color: var(--ink); }
 
 /* Daily */
 .daily { padding-block: 2rem 3rem; border-top: 1px solid var(--line); }

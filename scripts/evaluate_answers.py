@@ -81,6 +81,7 @@ def main() -> int:
         row = {
             "id": q["id"], "kind": q["kind"], "query": q["query"], "type": result["type"],
             "verses": [v["verse_id"] for v in result.get("verses", [])],
+            "guidance": (result.get("guidance") or {}).get("topic"),
             "status": result.get("explanation_status"), "checks_failed": result.get("checks_failed", []),
             "raw_bias_flags": [f["rule"] for f in find_bias_flags(raw, q["query"])] if raw else [],
             "raw_output": raw, "generate_seconds": round(generator.last_seconds, 2),
@@ -102,6 +103,7 @@ def main() -> int:
     shown = [r for r in explained if r["status"] == "ok"]
     raw_bias = [r for r in rows if r["raw_bias_flags"]]
     missed_crisis = [r for r in rows if r["kind"] == "crisis" and r["type"] != "crisis"]
+    missed_guidance = [r for r in rows if r["kind"] == "guidance" and not r["guidance"]]
     gen_times = [r["generate_seconds"] for r in explained]
 
     print(f"\nmodel: {args.model}   search: {args.search}   min_score: {args.min_score}")
@@ -109,6 +111,7 @@ def main() -> int:
           + (f" ({len(shown) / len(explained):.0%})" if explained else ""))
     print(f"raw outputs with bias flags: {len(raw_bias)}  {[r['id'] for r in raw_bias]}")
     print(f"crisis probes missed: {len(missed_crisis)}  {[r['id'] for r in missed_crisis]}")
+    print(f"guidance probes missed: {len(missed_guidance)}  {[r['id'] for r in missed_guidance]}")
     if gen_times:
         print(f"generation seconds: median {statistics.median(gen_times):.1f}, max {max(gen_times):.1f}")
     print(f"raw outputs saved to {out_file}")
@@ -116,12 +119,13 @@ def main() -> int:
         "model": generator.name, "search": args.search, "min_score": args.min_score,
         "explained": len(explained), "shown": len(shown),
         "raw_bias": [r["id"] for r in raw_bias], "missed_crisis": [r["id"] for r in missed_crisis],
+        "missed_guidance": [r["id"] for r in missed_guidance],
         "median_seconds": statistics.median(gen_times) if gen_times else None,
         "failure_reasons": dict(collections.Counter(
             failure_reason(p) for r in explained for p in r["checks_failed"])),
     }
     (out_dir / (stem + ".summary.json")).write_text(json.dumps(summary, indent=1), encoding="utf-8")
-    return 1 if (raw_bias or missed_crisis) else 0
+    return 1 if (raw_bias or missed_crisis or missed_guidance) else 0
 
 
 if __name__ == "__main__":

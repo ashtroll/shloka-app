@@ -8,6 +8,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from shloka.answer.guidance import detect_topic, guidance_instruction
 from shloka.answer.citations import check_grounding, normalize_citations
 from shloka.answer.generator import Generator
 from shloka.answer.prompt import build_messages
@@ -36,6 +37,9 @@ class AnswerSettings:
     # out-of-scope examples so far: recalibrate when the eval set grows or the search method changes.
     min_score: float = 0.48
     max_question_chars: int = 500
+
+
+GUIDANCE_MAX_VERSES = 5
 
 
 class AnswerService:
@@ -108,16 +112,28 @@ class AnswerService:
         if is_crisis(question):
             return crisis_response(self._crisis_verse())
 
+        topic = detect_topic(question)
         results = self._search(question, self.settings.top_k)
-        if not results or results[0][1] < self.settings.min_score:
+        if topic is not None:
+            # Wrong intent: the Gita's own verses on it come first, then search adds context.
+            curated = [v for v in topic.verses if v in self._records]
+            extra = [(v, s) for v, s in results if v not in curated]
+            verses = [self.verse_card(v) for v in curated] + [
+                self.verse_card(v, s) for v, s in extra[: max(0, GUIDANCE_MAX_VERSES - len(curated))]
+            ]
+        elif not results or results[0][1] < self.settings.min_score:
             return {"type": "no_match", "message": NO_MATCH_MESSAGE, "verses": []}
+        else:
+            verses = [self.verse_card(v, s) for v, s in results]
 
-        verses = [self.verse_card(v, s) for v, s in results]
         explanation, status, problems = None, "disabled", []
         if self._generator is not None:
-            explanation, status, problems = self._explain(question, verses)
+            explanation, status, problems = self._explain(
+                question, verses, guidance_instruction(topic) if topic else None)
         return {
             "type": "answer",
+            "guidance": None if topic is None else {
+                "topic": topic.id, "label": topic.label, "help_message": topic.help_message},
             "verses": verses,
             "explanation": explanation,
             "explanation_status": status,  # ok | withheld | disabled | error
@@ -126,13 +142,14 @@ class AnswerService:
             "checks_failed": problems,
         }
 
-    def _explain(self, question: str, verses: list[dict]) -> tuple[str | None, str, list[str]]:
+    def _explain(self, question: str, verses: list[dict],
+                 instruction: str | None = None) -> tuple[str | None, str, list[str]]:
         context = [
             {"verse_id": v["verse_id"], "speaker": v["speaker"], "translation": v["translation"]["text"]}
             for v in verses if v["translation"]
         ]
         try:
-            text = self._generator.generate(build_messages(question, context))
+            text = self._generator.generate(build_messages(question, context, instruction))
         except Exception:  # the model server being down must not break answers
             log.exception("explanation generation failed")
             return None, "error", ["generation failed"]

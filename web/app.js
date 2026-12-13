@@ -133,7 +133,11 @@ function showAnswer(answer) {
     show(el("p", { class: "status", text: answer.message }));
     return;
   }
-  const nodes = [el("h2", { text: answer.verses.length === 1 ? "A verse that speaks to this" : "Verses that speak to this" })];
+  const heading = answer.guidance
+    ? `What the Gita teaches about ${answer.guidance.label}`
+    : answer.verses.length === 1 ? "A verse that speaks to this" : "Verses that speak to this";
+  const nodes = [el("h2", { text: heading })];
+  if (answer.guidance?.help_message) nodes.push(el("p", { class: "help-note", role: "note", text: answer.guidance.help_message }));
   for (const v of answer.verses) nodes.push(verseNode(v));
   if (answer.explanation_status === "ok" && answer.explanation) nodes.push(explanationNode(answer));
   else if (answer.explanation_status === "withheld")

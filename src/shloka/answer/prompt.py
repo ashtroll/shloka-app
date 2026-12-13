@@ -37,10 +37,12 @@ def format_verses(verses: list[dict]) -> str:
     )
 
 
-def build_messages(question: str, verses: list[dict]) -> list[dict]:
+def build_messages(question: str, verses: list[dict], instruction: str | None = None) -> list[dict]:
+    """instruction: an extra note for this question (e.g. wrong-intent guidance), placed with it."""
+    note = f"\n\nNote: {instruction}" if instruction else ""
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": EXAMPLE_USER},
         {"role": "assistant", "content": EXAMPLE_ANSWER},
-        {"role": "user", "content": f"{format_verses(verses)}\n\nQuestion: {question}"},
+        {"role": "user", "content": f"{format_verses(verses)}\n\nQuestion: {question}{note}"},
     ]
