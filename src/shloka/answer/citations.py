@@ -74,6 +74,13 @@ _SCRIPTURE_CLAIM = re.compile(
     r"\b(krishna|kṛṣṇa|the gita|bhagavad gita|the lord|scripture|this verse|the verse)\b[^.?!]{0,80}?"
     r"\b(says?|said|teach(es|ing)?|tells?|warns?|describes?|explains?|asks?|points?|calls?|shows?|states?|means?|answer)\b",
     re.IGNORECASE)
+# "Krishna did not say violence is fine": rebutting a misreading needs no verse of its own.
+# Only a negated verb of saying counts ("did not say", "never teaches", "nowhere"), so
+# "Krishna teaches that results don't matter" still needs its citation.
+_DENIAL = re.compile(
+    r"\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,2}?(?:say|says|said|teach|teaches|taught|tell|tells|mean|means|"
+    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b",
+    re.IGNORECASE)
 _CITATION_DOT = re.compile(r"\[(BG\d+)\.(\d+)\]")
 _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
@@ -86,13 +93,15 @@ def uncited_claims(answer: str) -> list[str]:
     found = []
     for sentence in _SENTENCE.findall(masked):
         text = sentence.strip()
-        if _SCRIPTURE_CLAIM.search(text) and "[BG" not in text and not text.endswith("?"):
+        if (_SCRIPTURE_CLAIM.search(text) and "[BG" not in text and not text.endswith("?")
+                and not _DENIAL.search(text)):
             found.append(text)
     return found
 
 
 def check_grounding(answer: str, provided: dict[str, list[str]],
-                    speakers: dict[str, str] | None = None, conversation: bool = False) -> list[str]:
+                    speakers: dict[str, str] | None = None, conversation: bool = False,
+                    quotable: list[str] | None = None) -> list[str]:
     """provided maps verse id -> its translation texts; speakers maps verse id -> speaker.
     conversation: a reply may skip citations, but any sentence about what the scripture teaches must cite.
     Returns problems; empty means grounded."""
@@ -105,7 +114,8 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
     for verse_id in cited:
         if verse_id not in provided:
             problems.append(f"cites {verse_id}, which was not retrieved")
-    sources = [t for texts in provided.values() for t in texts]
+    # quotable: other text the reply may quote word for word (in a conversation, the student's messages).
+    sources = [t for texts in provided.values() for t in texts] + list(quotable or [])
     for quote in QUOTE.findall(answer):
         if not any(quote_found(quote, s) for s in sources):
             problems.append(f"quotation not found in any provided translation: {quote[:60]!r}")

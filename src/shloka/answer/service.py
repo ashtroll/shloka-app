@@ -162,20 +162,35 @@ class AnswerService:
         ]
 
     def _generate_checked(self, messages: list[dict], context: list[dict], question: str,
-                          conversation: bool = False) -> tuple[str | None, str, list[str]]:
-        """Generate, check every rule, retry once with the reasons. Returns (text, status, problems)."""
+                          conversation: bool = False,
+                          quotable: list[str] | None = None) -> tuple[str | None, str, list[str]]:
+        """Generate, check every rule, retry once with the reasons. Returns (text, status, problems).
+        If the model cites a real verse it was not given, the retry shows it that verse's text, so a
+        citation that then passes was made with the verse in front of the model."""
         provided = {c["verse_id"]: [c["translation"]] for c in context}
         speakers = {c["verse_id"]: c["speaker"] for c in context}
 
         def check(text: str) -> list[str]:
-            problems = check_grounding(text, provided, speakers, conversation=conversation)
+            problems = check_grounding(text, provided, speakers, conversation=conversation, quotable=quotable)
             return problems + [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
+
+        def add_cited_verses(text: str) -> list[dict]:
+            added = []
+            for verse_id in cited_ids(text):
+                if verse_id in provided or verse_id not in self._records:
+                    continue
+                card = self.verse_card(verse_id)
+                if card["translation"]:
+                    extra = {"verse_id": verse_id, "speaker": card["speaker"], "translation": card["translation"]["text"]}
+                    provided[verse_id], speakers[verse_id] = [extra["translation"]], extra["speaker"]
+                    added.append(extra)
+            return added
 
         problems: list[str] = []
         text = ""
         for attempt in range(1 + EXPLANATION_RETRIES):
             if attempt:
-                messages = retry_messages(messages, text, problems)
+                messages = retry_messages(messages, text, problems, add_cited_verses(text))
             try:
                 text = normalize_citations(self._generator.generate(messages))
             except Exception:  # the model server being down must not break answers
@@ -234,7 +249,8 @@ class AnswerService:
         if self._generator is not None:
             context = self._context(verses)
             messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None)
-            reply, status, problems = self._generate_checked(messages, context, latest, conversation=True)
+            reply, status, problems = self._generate_checked(
+                messages, context, latest, conversation=True, quotable=user_turns)
         cited = cited_ids(reply) if reply else set()
         return {
             "type": "reply",

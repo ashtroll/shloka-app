@@ -52,14 +52,21 @@ def format_verses(verses: list[dict]) -> str:
     return "Verses:\n" + "\n".join(lines)
 
 
-def retry_messages(messages: list[dict], rejected: str, problems: list[str]) -> list[dict]:
-    """Ask once more after the checks rejected an answer, saying exactly what was wrong."""
+def retry_messages(messages: list[dict], rejected: str, problems: list[str],
+                   added_verses: list[dict] | None = None) -> list[dict]:
+    """Ask once more after the checks rejected an answer, saying exactly what was wrong.
+    added_verses: verses the rejected answer cited without being given; their real text is shown."""
     reasons = "\n".join(f"- {p}" for p in problems)
+    shown = ""
+    if added_verses:
+        shown = ("\nYou cited verses you were not given. Here is their real text; cite them only if they "
+                 "truly support your point:\n" + format_verses(added_verses).removeprefix("Verses:\n"))
     return messages + [
         {"role": "assistant", "content": rejected},
-        {"role": "user", "content": "That answer was rejected by our checks:\n" + reasons
-            + "\nWrite the whole answer again, following every rule. Quote only exact words from the verses, "
-              "cite only the verses provided, and describe no group as higher or lower."},
+        {"role": "user", "content": "That answer was rejected by our checks:\n" + reasons + shown
+            + "\nWrite the whole answer again, following every rule. Use quotation marks only for the exact "
+              "words of a verse or of the student, cite only verses whose text you have, and describe no group "
+              "as higher or lower."},
     ]
 
 

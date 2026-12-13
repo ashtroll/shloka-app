@@ -84,11 +84,19 @@ _MENTIONS_CASTE = re.compile(r"\bcaste", re.IGNORECASE)
 
 # Rules whose match is a claim the text may be denying: "not that women themselves are sinful".
 _NEGATABLE = {"group-is-low-born"}
-_NEGATION = re.compile(r"\b(?:not|never|no|nor|isn't|aren't|doesn't|don't)\b(?:\s+that)?\s*$", re.IGNORECASE)
+# A denial or a report of someone else's misreading earlier in the same clause:
+# "the verse does not say women are sinful", "some people read it as women being sinful, but ...".
+_NEGATION = re.compile(
+    r"\b(?:not|never|nowhere|no|nor|isn't|aren't|doesn't|don't|didn't|wasn't|as if|"
+    r"read (?:it|this|the verse) as|misread\w*|claim\w*|wrongly)\b",
+    re.IGNORECASE)
+_CLAUSE_START = re.compile(r"[.!?;:]|\bbut\b", re.IGNORECASE)
 
 
 def _negated(text: str, start: int) -> bool:
-    return bool(_NEGATION.search(text[max(0, start - 25):start]))
+    before = text[max(0, start - 100):start]
+    clause = _CLAUSE_START.split(before)[-1]
+    return bool(_NEGATION.search(clause))
 
 
 def find_bias_flags(text: str, question: str = "") -> list[dict[str, str]]:

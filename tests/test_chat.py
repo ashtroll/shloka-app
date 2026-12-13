@@ -114,3 +114,23 @@ def test_chat_endpoint():
     r = c.post("/api/chat", json={"messages": []})
     assert r.status_code == 400 and r.json()["error"]["code"] == "bad_request"
     assert c.post("/api/chat", json={"nope": 1}).status_code == 400
+
+
+def test_student_words_may_be_quoted():
+    reply = 'You said "he deserves it". What would justice look like? Your part is the work itself [BG2.47].'
+    result = svc(ScriptedModel(reply)).chat([user("My coworker stole my idea and he deserves it")])
+    assert result["reply_status"] == "ok"
+
+
+def test_denials_need_no_citation():
+    reply = "Krishna did not say that violence is fine. What made you read it that way?"
+    assert svc(ScriptedModel(reply)).chat([user("Krishna said violence is fine, right?")])["reply_status"] == "ok"
+
+
+def test_cited_verse_not_given_is_shown_on_retry():
+    first = "Anger clouds judgement [BG2.48]. What happened?"
+    model = ScriptedModel(first, first)
+    result = svc(model, scores=(("BG2.47", 0.8),)).chat([user("I keep getting angry at my brother over small things")])
+    assert len(model.calls) == 2
+    assert "BG2.48 (spoken by Krishna): Evenness of mind" in model.calls[1][-1]["content"]
+    assert result["reply_status"] == "ok"  # the retry cited a verse whose text it was given

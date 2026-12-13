@@ -115,3 +115,13 @@ def test_denial_of_low_birth_is_not_flagged():
 
 def test_lower_varnas_is_ranking():
     assert "ranking" in rules("This verse includes women and lower varnas as equal in spiritual potential.")
+
+
+def test_denials_and_reported_misreadings_are_not_flagged():
+    from shloka.safety.bias import find_bias_flags
+    for text in ("The verse does not say women are sinful.",
+                 "Nowhere does the Gita say that women are sinful.",
+                 "Some people read it as women being sinful, but that's not what it says."):
+        assert find_bias_flags(text) == [], text
+    for text in ("Women are sinful by birth, says the verse.", "Not everyone agrees. But women are sinful by nature."):
+        assert find_bias_flags(text), text
