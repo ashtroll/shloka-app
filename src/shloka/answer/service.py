@@ -9,9 +9,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from shloka.answer.guidance import detect_topic, guidance_instruction
-from shloka.answer.citations import check_grounding, normalize_citations
+from shloka.answer.citations import check_grounding, cited_ids, normalize_citations
 from shloka.answer.generator import Generator
-from shloka.answer.prompt import build_messages, retry_messages
+from shloka.answer.prompt import build_chat_messages, build_messages, retry_messages
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
@@ -42,6 +42,11 @@ class AnswerSettings:
 GUIDANCE_MAX_VERSES = 5
 # After a rejected explanation, ask once more with the reasons; the checks apply again.
 EXPLANATION_RETRIES = 1
+# Conversation limits: the page sends the whole conversation each turn.
+MAX_CHAT_MESSAGES = 40
+MAX_GUIDE_CHARS = 2000
+CHAT_NEW_VERSES = 3   # best new search results per turn
+CHAT_MAX_VERSES = 6   # new + guidance + verses already under discussion
 
 
 class AnswerService:
@@ -146,19 +151,28 @@ class AnswerService:
 
     def _explain(self, question: str, verses: list[dict],
                  instruction: str | None = None) -> tuple[str | None, str, list[str]]:
-        context = [
+        context = self._context(verses)
+        return self._generate_checked(build_messages(question, context, instruction), context, question)
+
+    @staticmethod
+    def _context(verses: list[dict]) -> list[dict]:
+        return [
             {"verse_id": v["verse_id"], "speaker": v["speaker"], "translation": v["translation"]["text"]}
             for v in verses if v["translation"]
         ]
+
+    def _generate_checked(self, messages: list[dict], context: list[dict], question: str,
+                          conversation: bool = False) -> tuple[str | None, str, list[str]]:
+        """Generate, check every rule, retry once with the reasons. Returns (text, status, problems)."""
         provided = {c["verse_id"]: [c["translation"]] for c in context}
         speakers = {c["verse_id"]: c["speaker"] for c in context}
 
         def check(text: str) -> list[str]:
-            problems = check_grounding(text, provided, speakers)
+            problems = check_grounding(text, provided, speakers, conversation=conversation)
             return problems + [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
 
-        messages = build_messages(question, context, instruction)
         problems: list[str] = []
+        text = ""
         for attempt in range(1 + EXPLANATION_RETRIES):
             if attempt:
                 messages = retry_messages(messages, text, problems)
@@ -172,3 +186,64 @@ class AnswerService:
                 return text, "ok", []
             log.warning("explanation rejected (attempt %d): %s", attempt + 1, problems)
         return None, "withheld", problems
+
+    # --- conversation ---
+
+    def chat(self, history: list[dict]) -> dict:
+        """One turn of a conversation with the guide. history: [{"role": "user"|"guide", "content"}],
+        oldest first, ending with the student's message. Nothing is stored on the server."""
+        history = [{"role": t["role"], "content": t["content"].strip()} for t in history]
+        if not history or history[-1]["role"] != "user" or not history[-1]["content"]:
+            raise ValueError("the conversation must end with your message")
+        if len(history) > MAX_CHAT_MESSAGES:
+            raise ValueError(f"the conversation is longer than {MAX_CHAT_MESSAGES} messages; start a new one")
+        for turn in history:
+            if turn["role"] not in ("user", "guide"):
+                raise ValueError("each message's role must be 'user' or 'guide'")
+            limit = self.settings.max_question_chars if turn["role"] == "user" else MAX_GUIDE_CHARS
+            if len(turn["content"]) > limit:
+                raise ValueError(f"a message is longer than {limit} characters")
+
+        latest = history[-1]["content"]
+        # Safety reads every message from the student, not only the last: "I don't want to live"
+        # followed by "what does the Gita say about it?" is still a crisis.
+        if any(is_crisis(t["content"]) for t in history[-3:] if t["role"] == "user"):
+            return crisis_response(self._crisis_verse())
+
+        user_turns = [t["content"] for t in history if t["role"] == "user"]
+        topic = next((t for t in (detect_topic(m) for m in reversed(user_turns[-2:])) if t), None)
+        # A short reply ("but he deserves it") searches together with what it answers.
+        query = latest if len(latest.split()) >= 8 or len(user_turns) == 1 else f"{user_turns[-2]} {latest}"
+        results = [(v, s) for v, s in self._search(query, self.settings.top_k) if s >= self.settings.min_score]
+
+        chosen: dict[str, float | None] = {}
+        if topic is not None:
+            for v in topic.verses:
+                if v in self._records:
+                    chosen.setdefault(v, None)
+        for v, s in results[:CHAT_NEW_VERSES]:
+            chosen.setdefault(v, s)
+        # Keep the verses the guide is already discussing, so it can build on them.
+        last_guide = next((t["content"] for t in reversed(history) if t["role"] == "guide"), "")
+        for v in sorted(cited_ids(last_guide)):
+            if v in self._records:
+                chosen.setdefault(v, None)
+        verses = [self.verse_card(v, s) for v, s in list(chosen.items())[:CHAT_MAX_VERSES]]
+
+        reply, status, problems = None, "disabled", []
+        if self._generator is not None:
+            context = self._context(verses)
+            messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None)
+            reply, status, problems = self._generate_checked(messages, context, latest, conversation=True)
+        cited = cited_ids(reply) if reply else set()
+        return {
+            "type": "reply",
+            "reply": reply,
+            "reply_status": status,  # ok | withheld | disabled | error
+            "reply_label": "AI guide, checked against the verses it cites" if reply else None,
+            "verses": [dict(v, cited=v["verse_id"] in cited) for v in verses],
+            "guidance": None if topic is None else {
+                "topic": topic.id, "label": topic.label, "help_message": topic.help_message},
+            "model": self._generator.name if self._generator else None,
+            "checks_failed": problems,
+        }

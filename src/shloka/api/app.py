@@ -31,6 +31,15 @@ class AskRequest(BaseModel):
     question: str
 
 
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage]
+
+
 def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
 
@@ -69,7 +78,7 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
-        return _error(400, "bad_request", "request body must be JSON like {\"question\": \"...\"}")
+        return _error(400, "bad_request", "request body is not valid JSON for this endpoint (see docs/api.md)")
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception):
@@ -97,6 +106,21 @@ def create_app(
         # Privacy: never log the question text.
         log.info("ask type=%s chars=%d explanation=%s ms=%d", result["type"], len(body.question),
                  result.get("explanation_status"), (time.perf_counter() - started) * 1000)
+        return result
+
+    @app.post("/api/chat")
+    def chat(body: ChatRequest, request: Request):
+        client = request.client.host if request.client else "unknown"
+        if not limiter.allow(client):
+            return _error(429, "rate_limited", "too many messages; please wait a minute")
+        started = time.perf_counter()
+        try:
+            result = service.chat([m.model_dump() for m in body.messages])
+        except ValueError as exc:
+            return _error(400, "bad_request", str(exc))
+        # Privacy: never log what was said.
+        log.info("chat type=%s turns=%d reply=%s ms=%d", result["type"], len(body.messages),
+                 result.get("reply_status"), (time.perf_counter() - started) * 1000)
         return result
 
     @app.get("/api/verses/{verse_id}")

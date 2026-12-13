@@ -229,3 +229,33 @@ footer.site p { margin: 0 0 0.5rem; max-width: 34rem; }
   .result:not([hidden]) { animation: settle 280ms ease-out; }
   @keyframes settle { from { opacity: 0; } to { opacity: 1; } }
 }
+
+/* Conversation: set like a written dialogue between student and teacher, not chat bubbles. */
+.thread { list-style: none; padding: 0; margin: 0; }
+.turn { padding-block: 1rem; }
+.turn .who { font-size: var(--step--1); color: var(--ink-soft); margin: 0 0 0.25rem; }
+.turn.user { border-left: 3px solid var(--line); padding-left: 1rem; }
+.turn.user p:last-child { font-style: italic; margin: 0; }
+.turn.guide .who { color: var(--peacock); font-weight: 600; }
+.turn-heading { font-weight: 600; margin: 0 0 0.5rem; }
+.reply-text p { margin: 0 0 0.75rem; }
+.reply-text a.cite { color: var(--peacock); white-space: nowrap; }
+.turn-verses { margin-top: 0.5rem; }
+.verse-details { border-top: 1px solid var(--line); }
+.verse-details:last-child { border-bottom: 1px solid var(--line); }
+.verse-details summary { cursor: pointer; padding: 0.6rem 0; color: var(--ink-soft); font-size: var(--step--1); }
+.verse-details summary .ref { color: var(--gold); font-weight: 600; }
+.verse-details .verse { border-top: 0; padding-top: 0.25rem; }
+.follow-up { margin-top: 1.25rem; }
+.follow-up label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+.follow-up textarea { width: 100%; font-size: 1rem; }
+.follow-up .form-row { justify-content: flex-end; }
+.primary {
+  background: var(--peacock);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.5rem 1.3rem;
+  font-weight: 600;
+}
+.primary:hover { background: var(--peacock-dark); }

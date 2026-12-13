@@ -68,13 +68,39 @@ def cited_ids(answer: str) -> list[str]:
     return list(dict.fromkeys(CITATION.findall(answer)))
 
 
+# A sentence that tells the reader what the scripture or Krishna teaches. In a conversation the guide
+# may speak in its own voice without citing, but such a sentence must cite its verse.
+_SCRIPTURE_CLAIM = re.compile(
+    r"\b(krishna|kṛṣṇa|the gita|bhagavad gita|the lord|scripture|this verse|the verse)\b[^.?!]{0,80}?"
+    r"\b(says?|said|teach(es|ing)?|tells?|warns?|describes?|explains?|asks?|points?|calls?|shows?|states?|means?|answer)\b",
+    re.IGNORECASE)
+_CITATION_DOT = re.compile(r"\[(BG\d+)\.(\d+)\]")
+_SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
+
+
+def uncited_claims(answer: str) -> list[str]:
+    """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
+    A citation right after the sentence's full stop counts for that sentence."""
+    masked = _CITATION_DOT.sub(r"[\1:\2]", answer)  # keep "[BG2.47]" from splitting a sentence
+    masked = re.sub(r"([.?!])\s*((?:\[BG\d+:\d+\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
+    found = []
+    for sentence in _SENTENCE.findall(masked):
+        text = sentence.strip()
+        if _SCRIPTURE_CLAIM.search(text) and "[BG" not in text and not text.endswith("?"):
+            found.append(text)
+    return found
+
+
 def check_grounding(answer: str, provided: dict[str, list[str]],
-                    speakers: dict[str, str] | None = None) -> list[str]:
+                    speakers: dict[str, str] | None = None, conversation: bool = False) -> list[str]:
     """provided maps verse id -> its translation texts; speakers maps verse id -> speaker.
+    conversation: a reply may skip citations, but any sentence about what the scripture teaches must cite.
     Returns problems; empty means grounded."""
     problems = []
     cited = cited_ids(answer)
-    if not cited:
+    if conversation:
+        problems += [f"claims what the Gita teaches without citing: {c[:60]!r}" for c in uncited_claims(answer)]
+    elif not cited:
         problems.append("no verse cited")
     for verse_id in cited:
         if verse_id not in provided:

@@ -158,7 +158,7 @@ function feedbackNode(answer) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           helpful,
-          verse_ids: answer.verses.map((v) => v.verse_id),
+          verse_ids: (answer.verses || []).filter((v) => v.cited !== false).map((v) => v.verse_id),
           answer_type: answer.type,
           guidance_topic: answer.guidance?.topic ?? null,
         }),
@@ -192,22 +192,154 @@ async function api(path, options) {
   return body;
 }
 
-async function ask(text) {
+// --- conversation ---
+// The conversation lives only in this page (never stored on the server or in the browser).
+let conversation = [];
+
+function citedTextNode(text) {
+  const box = el("div", { class: "reply-text" });
+  for (const para of text.split(/\n\s*\n/)) {
+    const p = el("p");
+    for (const part of para.split(/(\[BG\d+\.\d+\])/)) {
+      const m = part.match(/^\[(BG\d+\.\d+)\]$/);
+      p.append(m ? el("a", { href: `#/verse/${m[1]}`, class: "cite", text: label(m[1]) }) : document.createTextNode(part));
+    }
+    box.append(p);
+  }
+  return box;
+}
+
+function verseDetails(verse, open) {
+  const first = (verse.translation?.text || "").replace(/^\s*\d+\.\d+\s*/, "");
+  const summary = el("summary", {}, el("span", { class: "ref", text: label(verse.verse_id) }),
+    document.createTextNode(first ? ` ${first.length > 90 ? first.slice(0, 90) + "…" : first}` : ""));
+  const details = el("details", { class: "verse-details" }, summary, verseNode(verse));
+  if (open) details.open = true;
+  return details;
+}
+
+function guideTurnNode(turn, isFirst, newTopic) {
+  const li = el("li", { class: "turn guide" });
+  if (turn.guidance && newTopic) {
+    li.append(el("p", { class: "turn-heading", text: `What the Gita teaches about ${turn.guidance.label}` }));
+    if (turn.guidance.help_message) li.append(el("p", { class: "help-note", role: "note", text: turn.guidance.help_message }));
+  }
+  let shown = turn.verses;
+  if (turn.reply_status === "ok") {
+    li.append(el("p", { class: "who", text: "Your guide" }), citedTextNode(turn.reply));
+    shown = turn.verses.filter((v) => v.cited);
+  } else if (turn.reply_status === "withheld") {
+    li.append(el("p", { class: "status", text: "Your guide's reply didn't pass our accuracy checks, so here are the verses it was working from." }));
+  } else if (turn.reply_status === "error") {
+    li.append(el("p", { class: "status", text: "The guide couldn't reply just now. Here are the verses that fit what you wrote." }));
+  }
+  if (shown.length) {
+    const box = el("div", { class: "turn-verses" });
+    for (const v of shown) box.append(verseDetails(v, isFirst && turn.reply_status !== "ok"));
+    li.append(box);
+  }
+  // A citation opens its verse right here instead of leaving the conversation.
+  li.addEventListener("click", (event) => {
+    const link = event.target.closest("a.cite");
+    if (!link) return;
+    const id = link.getAttribute("href").replace("#/verse/", "");
+    const details = [...li.querySelectorAll("details.verse-details")].find((d) => d.querySelector(`article[id="${id}"]`));
+    if (!details) return;
+    event.preventDefault();
+    details.open = true;
+    details.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  return li;
+}
+
+function renderConversation(turns) {
+  const thread = el("ol", { class: "thread", "aria-label": "Conversation with your guide" });
+  let firstGuide = true;
+  let topic = null;
+  for (const t of turns) {
+    if (t.role === "user") thread.append(el("li", { class: "turn user" }, el("p", { class: "who", text: "You" }), el("p", { text: t.content })));
+    else {
+      const current = t.view.guidance?.topic ?? null;
+      thread.append(guideTurnNode(t.view, firstGuide, current !== null && current !== topic));
+      topic = current ?? topic;
+      firstGuide = false;
+    }
+  }
+  const last = turns[turns.length - 1];
+  const nodes = [thread];
+  if (last?.role === "guide") nodes.push(feedbackNode(last.view), followUpForm());
+  show(...nodes);
+}
+
+// Each guide turn keeps the API response (for display) and, if a reply was shown, its text (for history).
+let turns = [];
+
+function followUpForm() {
+  const area = el("textarea", { id: "follow-up", rows: "2", maxlength: "500", placeholder: "Reply, ask, or push back…" });
+  const send = el("button", { type: "submit", class: "primary", text: "Send" });
+  const restart = el("button", { type: "button", class: "secondary", text: "Start over" });
+  const form = el("form", { class: "follow-up", novalidate: "" },
+    el("label", { for: "follow-up", text: "Continue the conversation" }), area,
+    el("div", { class: "form-row" }, restart, send));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = area.value.trim();
+    if (text) say(text);
+  });
+  area.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) form.requestSubmit();
+  });
+  restart.addEventListener("click", () => {
+    turns = [];
+    result.hidden = true;
+    question.value = "";
+    question.dispatchEvent(new Event("input"));
+    question.focus();
+  });
+  return form;
+}
+
+function historyForApi() {
+  const history = [];
+  for (const t of turns) {
+    if (t.role === "user") history.push({ role: "user", content: t.content });
+    else if (t.view.reply) history.push({ role: "guide", content: t.view.reply });
+  }
+  return history;
+}
+
+async function say(text) {
+  turns.push({ role: "user", content: text });
   button.disabled = true;
-  button.textContent = "Finding verses…";
-  show(el("p", { class: "status", text: "Reading the Gita for verses that fit…" }));
+  renderConversation(turns);
+  result.append(el("p", { class: "status", role: "status", text: "Your guide is thinking…" }));
   try {
-    showAnswer(await api("/api/ask", {
+    const answer = await api("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: text }),
-    }));
+      body: JSON.stringify({ messages: historyForApi() }),
+    });
+    if (answer.type === "crisis") {
+      turns = [];
+      showAnswer(answer);
+      return;
+    }
+    turns.push({ role: "guide", view: answer });
+    renderConversation(turns);
+    document.getElementById("follow-up")?.focus();
   } catch (err) {
-    showError(err.message);
+    turns.pop();
+    renderConversation(turns);
+    result.append(el("p", { class: "error", role: "alert", text: err.message }));
   } finally {
     button.disabled = false;
-    button.textContent = "Find verses";
   }
+}
+
+async function ask(text) {
+  turns = [];
+  await say(text);
+  result.scrollIntoView({ block: "start" });
 }
 
 async function loadDaily() {
@@ -237,7 +369,7 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   const text = question.value.trim();
   if (!text) {
-    showError("Write a few words about what you're going through, then select Find verses.");
+    showError("Write a few words about what you're going through, then select Talk to your guide.");
     question.focus();
     return;
   }

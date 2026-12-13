@@ -1,0 +1,116 @@
+"""Conversation with the guide (AnswerService.chat and POST /api/chat): fake search and model."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from shloka.answer.citations import uncited_claims
+from shloka.answer.prompt import CHAT_EXAMPLE, build_chat_messages
+from shloka.answer.service import AnswerService
+from shloka.api.app import create_app
+from shloka.api.ratelimit import RateLimiter
+from tests.test_answer_service import RECORDS, fake_search
+
+
+class ScriptedModel:
+    name = "scripted"
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def generate(self, messages):
+        self.calls.append(messages)
+        return self.replies[min(len(self.calls), len(self.replies)) - 1]
+
+
+def svc(model=None, scores=(("BG2.47", 0.8),)):
+    return AnswerService(RECORDS, fake_search(list(scores)), model)
+
+
+def user(text):
+    return {"role": "user", "content": text}
+
+
+def guide(text):
+    return {"role": "guide", "content": text}
+
+
+def test_reply_can_converse_without_citing_but_claims_must_cite():
+    ok = "That sounds hard. What happened right before you felt this?"
+    result = svc(ScriptedModel(ok)).chat([user("I feel stuck at work and nothing I do matters")])
+    assert result["type"] == "reply" and result["reply_status"] == "ok" and result["reply"] == ok
+
+    bad = "Krishna teaches that results don't matter."
+    result = svc(ScriptedModel(bad)).chat([user("I feel stuck at work and nothing I do matters")])
+    assert result["reply_status"] == "withheld"
+    assert any("without citing" in p for p in result["checks_failed"])
+    assert result["verses"], "verses are still shown when the reply is withheld"
+
+
+def test_cited_verses_are_marked():
+    model = ScriptedModel("Your part is the work itself [BG2.47]. What is the next step?")
+    result = svc(model).chat([user("I keep worrying about whether my exam went well")])
+    assert [v["cited"] for v in result["verses"] if v["verse_id"] == "BG2.47"] == [True]
+
+
+def test_history_reaches_the_model_and_verses_under_discussion_are_kept():
+    model = ScriptedModel("I hear you. Still, the effort is yours to give [BG2.47]. Why does it feel unfair?")
+    history = [user("I worry about my exam results all the time"),
+               guide("Your part is the effort, not the result [BG2.47]. What can you do today?"),
+               user("but that's not fair")]
+    result = svc(model, scores=()).chat(history)  # search finds nothing for the short reply
+    assert result["reply_status"] == "ok"
+    assert [v["verse_id"] for v in result["verses"]] == ["BG2.47"]
+    sent = model.calls[0]
+    assert any(m["role"] == "assistant" and "effort, not the result" in m["content"] for m in sent)
+    assert sent[-1]["content"].endswith("Student: but that's not fair")
+
+
+def test_crisis_in_any_recent_student_message_wins():
+    model = ScriptedModel("unused")
+    history = [user("I don't want to live anymore"), guide("..."), user("what does the Gita say?")]
+    assert svc(model).chat(history)["type"] == "crisis"
+    assert model.calls == []
+
+
+def test_wrong_intent_brings_guidance_verses_into_the_conversation():
+    result = svc(ScriptedModel("x")).chat([user("I want to take revenge on my brother")])
+    assert result["guidance"]["topic"] == "harm"
+
+
+@pytest.mark.parametrize("history, message", [
+    ([], "must end with your message"),
+    ([user("hi"), guide("hello")], "must end with your message"),
+    ([{"role": "system", "content": "x"}, user("hi")], "role"),
+    ([user("x" * 501)], "longer than"),
+    ([user("hi")] * 41, "longer than 40"),
+])
+def test_invalid_conversations_are_rejected(history, message):
+    with pytest.raises(ValueError, match=message):
+        svc().chat(history)
+
+
+def test_example_conversation_passes_its_own_checks():
+    for _, reply in CHAT_EXAMPLE:
+        assert uncited_claims(reply) == []
+
+
+def test_only_recent_history_is_sent():
+    history = []
+    for i in range(12):
+        history += [user(f"message {i}"), guide(f"reply {i}")]
+    history.append(user("latest"))
+    messages = build_chat_messages(history, [])
+    assert not any("message 0" in m["content"] for m in messages)
+    assert "(none matched" in messages[-1]["content"]
+
+
+def test_chat_endpoint():
+    app = create_app(svc(ScriptedModel("What is weighing on you most? I'm listening.")),
+                     rate_limit=RateLimiter(100, 60))
+    c = TestClient(app)
+    body = c.post("/api/chat", json={"messages": [user("I feel lost lately and don't know why")]}).json()
+    assert body["type"] == "reply" and body["reply_status"] == "ok"
+    r = c.post("/api/chat", json={"messages": []})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "bad_request"
+    assert c.post("/api/chat", json={"nope": 1}).status_code == 400
