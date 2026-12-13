@@ -31,7 +31,10 @@ ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
 @dataclass
 class AnswerSettings:
     top_k: int = 3                # verses shown per answer
-    min_score: float = 0.0        # evidence gate: best search score below this -> "no match"
+    # Evidence gate: best search score below this -> "no match". Calibrated for semantic-bge with
+    # scripts/calibrate_gate.py (out-of-scope max 0.450, answerable min 0.512; midpoint). Only 3
+    # out-of-scope examples so far: recalibrate when the eval set grows or the search method changes.
+    min_score: float = 0.48
     max_question_chars: int = 500
 
 

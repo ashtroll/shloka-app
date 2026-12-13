@@ -23,11 +23,14 @@ def main() -> int:
     for top, answerable, query in sorted(rows):
         print(f"  {top:.3f}  {'answerable  ' if answerable else 'OUT OF SCOPE'}  {query}")
 
-    best = max(
-        (sum((s >= t) == a for s, a, _ in rows), t)
-        for t in sorted({round(s, 3) for s, _, _ in rows})
-    )
+    # Thresholds halfway between consecutive scores, so no question sits exactly on the line.
+    scores = sorted(s for s, _, _ in rows)
+    cuts = [(a + b) / 2 for a, b in zip(scores, scores[1:])]
+    best = max((sum((s >= t) == a for s, a, _ in rows), t) for t in cuts)
+    out_max = max((s for s, a, _ in rows if not a), default=None)
+    in_min = min((s for s, a, _ in rows if a), default=None)
     print(f"\nsearch method: {DEFAULT_SEARCH}")
+    print(f"out-of-scope max: {out_max}   answerable min: {in_min}")
     print(f"suggested min_score: {best[1]:.3f} (classifies {best[0]}/{len(rows)} questions correctly)")
     return 0
 
