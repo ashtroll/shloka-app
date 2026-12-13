@@ -10,7 +10,7 @@ import json
 import urllib.request
 from typing import Protocol
 
-DEFAULT_LOCAL_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"  # Apache 2.0; fits a 6 GB GPU
+DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Instruct-2507"  # Apache 2.0; ~8 GB fp16. Chosen in Colab comparison, see md/DECISIONS.md D16
 
 
 class Generator(Protocol):

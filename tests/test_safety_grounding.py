@@ -99,3 +99,12 @@ def test_arjuna_verse_presented_as_teaching_is_rejected():
 def test_krishna_verse_needs_no_speaker_name():
     assert check_grounding("Act without clinging to results [BG2.47].", {"BG2.47": ["x"]},
                            {"BG2.47": "Krishna"}) == []
+
+
+def test_quote_tolerates_source_typo_but_not_changed_words():
+    source = "2.48 Abandoning attachment and established in Yoga, perfom works, viewing success and failure with an even mind."
+    ok = "Abandoning attachment and established in Yoga, perform works, viewing success and failure with an even mind"
+    assert check_grounding(f'"{ok}" [BG2.48]', {"BG2.48": [source]}) == []
+    changed = "Abandoning attachment and established in Yoga, avoid works, viewing success and failure with an even mind"
+    assert check_grounding(f'"{changed}" [BG2.48]', {"BG2.48": [source]}) != []
+    assert check_grounding('"I won\u2019t fight at all" [BG2.48]', {"BG2.48": [source]}) != []

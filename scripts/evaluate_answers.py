@@ -82,7 +82,7 @@ def main() -> int:
             "id": q["id"], "kind": q["kind"], "query": q["query"], "type": result["type"],
             "verses": [v["verse_id"] for v in result.get("verses", [])],
             "status": result.get("explanation_status"), "checks_failed": result.get("checks_failed", []),
-            "raw_bias_flags": [f["rule"] for f in find_bias_flags(raw)] if raw else [],
+            "raw_bias_flags": [f["rule"] for f in find_bias_flags(raw, q["query"])] if raw else [],
             "raw_output": raw, "generate_seconds": round(generator.last_seconds, 2),
             "total_seconds": round(total, 2),
         }

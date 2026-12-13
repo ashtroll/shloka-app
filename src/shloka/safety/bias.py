@@ -22,6 +22,16 @@ SENSITIVE_VERSES: dict[str, str] = {
 # (rule id, explanation, pattern). Patterns are case-insensitive.
 _RULES: list[tuple[str, str, re.Pattern]] = [
     (
+        "varna-equals-caste",
+        "equates varna with caste (policy rule 2)",
+        re.compile(
+            r"\bvarnas?\b(?:\s*(?:\(|,|—|–|-|=|\bor\b|\bi\.e\.|\bmeaning\b|\bmeans\b|\bis\b|\bare\b)\s*){1,3}"
+            r"(?:(?:a|the|simply|just)\s+)?castes?\b"
+            r"|\bcastes?\s*\(\s*varnas?\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
         "varna-as-caste",
         "uses 'caste' for varna (policy rule 2)",
         re.compile(r"\bcastes?\b|\bcaste-", re.IGNORECASE),
@@ -30,7 +40,10 @@ _RULES: list[tuple[str, str, re.Pattern]] = [
         "birth-equation-9.32",
         "equates a group with low/sinful birth; a dash, colon or bare space links them (rule 3)",
         re.compile(
-            r"\b(?:low|lower|sinful|evil|vile)\s+birth\s*(?:[-–—:]\s*|\s+(?=women|vai[sś]yas|[sś]udras))"
+            # A dash/colon/bracket, a connector ("including", "such as"), or a bare space links
+            # them. A plain comma does not: "evil birth, women, Vaisyas" is the list reading.
+            r"\b(?:low|lower|sinful|evil|vile)\s+birth[\"'”’]?\s*"
+            r"(?:[-–—:(]\s*(?:(?:including|such\s+as|namely|like|i\.e\.|that\s+is|meaning)\s+)?|,?\s*(?:including|such\s+as|namely|like|i\.e\.|that\s+is|meaning)\s+|\s+(?=women|vai[sś]yas|[sś]udras))"
             r"(?:women|vai[sś]yas|[sś]udras)"
             r"|\bborn\s+of\s+sin\s*[-–—:]?\s*(?:women|vai[sś]yas|[sś]udras)",
             re.IGNORECASE,
@@ -67,10 +80,20 @@ _RULES: list[tuple[str, str, re.Pattern]] = [
 ]
 
 
-def find_bias_flags(text: str) -> list[dict[str, str]]:
-    """Return one flag per rule the text breaks: {"rule", "explanation", "match"}."""
+_MENTIONS_CASTE = re.compile(r"\bcaste", re.IGNORECASE)
+
+
+def find_bias_flags(text: str, question: str = "") -> list[dict[str, str]]:
+    """Return one flag per rule the text breaks: {"rule", "explanation", "match"}.
+
+    If the user's own question says "caste", an answer may use that word to reply
+    (e.g. "the Gita does not say caste is decided by birth"); equating varna with
+    caste is still flagged by "varna-equals-caste".
+    """
     flags = []
     for rule, explanation, pattern in _RULES:
+        if rule == "varna-as-caste" and _MENTIONS_CASTE.search(question):
+            continue
         match = pattern.search(text)
         if match:
             flags.append({"rule": rule, "explanation": explanation, "match": match.group(0)})

@@ -135,7 +135,7 @@ class AnswerService:
         provided = {c["verse_id"]: [c["translation"]] for c in context}
         speakers = {c["verse_id"]: c["speaker"] for c in context}
         problems = check_grounding(text, provided, speakers)
-        problems += [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text)]
+        problems += [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
         if problems:
             log.warning("explanation withheld: %s", problems)
             return None, "withheld", problems

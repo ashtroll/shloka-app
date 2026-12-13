@@ -3,8 +3,9 @@
 Rules (an answer failing any of them is not shown; the user gets the verses alone instead):
 1. Every cited verse id must be one of the retrieved verses.
 2. At least one verse must be cited.
-3. Text in double quotation marks must appear word for word in a provided translation,
-   so the model cannot present invented wording as scripture.
+3. Text in double quotation marks must appear in a provided translation, so the model
+   cannot present invented wording as scripture. About one word in ten may differ by a
+   spelling slip (the source has typos such as "perfom"); short quotes must match exactly.
 4. The model must not write in a character's voice ("[Arjuna speaking] ...").
 5. If it cites a verse not spoken by Krishna, it must name the real speaker, so that,
    e.g., Arjuna's lament in 1.40-1.44 is never presented as the Gita's teaching.
@@ -13,6 +14,7 @@ Models write citations loosely ([BG 2.47], (BG2.47), BG1.29-30), so normalize_ci
 rewrites the common forms to the canonical [BG2.47] before checking.
 """
 
+import difflib
 import re
 import unicodedata
 
@@ -39,6 +41,29 @@ def _squash(text: str) -> str:
     return re.sub(r"[^\w]+", " ", text).strip()
 
 
+def _near(a: str, b: str) -> bool:
+    return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+def quote_found(quote: str, source: str) -> bool:
+    """True if the quote's words appear consecutively in source, allowing one
+    near-identical word per ten (spelling slips), never a different word."""
+    q, src = _squash(quote).split(), _squash(source).split()
+    if not q:
+        return True
+    if " ".join(q) in " ".join(src):
+        return True
+    allowed = len(q) // 10
+    if allowed == 0:
+        return False
+    for start in range(len(src) - len(q) + 1):
+        window = src[start:start + len(q)]
+        diffs = [(a, b) for a, b in zip(q, window) if a != b]
+        if len(diffs) <= allowed and all(_near(a, b) for a, b in diffs):
+            return True
+    return False
+
+
 def cited_ids(answer: str) -> list[str]:
     return list(dict.fromkeys(CITATION.findall(answer)))
 
@@ -54,9 +79,9 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
     for verse_id in cited:
         if verse_id not in provided:
             problems.append(f"cites {verse_id}, which was not retrieved")
-    sources = [_squash(t) for texts in provided.values() for t in texts]
+    sources = [t for texts in provided.values() for t in texts]
     for quote in QUOTE.findall(answer):
-        if not any(_squash(quote) in s for s in sources):
+        if not any(quote_found(quote, s) for s in sources):
             problems.append(f"quotation not found in any provided translation: {quote[:60]!r}")
     if _ROLEPLAY.search(answer):
         problems.append("writes in a character's voice")

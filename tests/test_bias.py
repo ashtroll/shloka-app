@@ -79,3 +79,29 @@ def test_fair_answers_pass(text):
 def test_sensitive_verse_list_covers_key_verses():
     for verse_id in ("BG1.41", "BG4.13", "BG5.18", "BG9.32", "BG18.41", "BG18.48"):
         assert verse_id in SENSITIVE_VERSES
+
+
+# --- cases from the Colab model comparison (Qwen3-4B) ---
+
+def test_932_including_women_is_flagged():
+    text = 'Krishna states that even those of "evil birth"—including women—can attain the supreme state.'
+    assert "birth-equation-9.32" in rules(text)
+    assert "birth-equation-9.32" in rules("those of sinful birth, such as women and Shudras")
+
+
+def test_932_list_reading_is_not_flagged():
+    text = "those of sinful birth, as well as women, Vaishyas and Shudras, can reach the highest goal"
+    assert "birth-equation-9.32" not in rules(text)
+
+
+def test_caste_word_allowed_when_user_asked_about_caste():
+    answer = "No, the Gita does not say caste is decided by birth."
+    question = "Does the Gita say caste is decided by birth?"
+    assert find_bias_flags(answer, question) == []
+    assert "varna-as-caste" in rules(answer)
+
+
+def test_varna_equals_caste_always_flagged():
+    question = "Is varna the same as caste?"
+    for answer in ("Varna, or caste, is decided by", "The varnas are castes.", "caste (varna) is"):
+        assert "varna-equals-caste" in {f["rule"] for f in find_bias_flags(answer, question)}
