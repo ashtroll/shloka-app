@@ -7,6 +7,9 @@ Settings (environment variables):
   SHLOKA_MODEL         model name (local: HF id; openai: served model name)
   SHLOKA_4BIT          1 = load the local model in 4-bit (needs bitsandbytes; fits a 6 GB GPU)
   SHLOKA_MAX_NEW_TOKENS reply length limit for the local model (default 320, or 1536 for thinking models)
+  SHLOKA_TEMPERATURE   0 = greedy (default); above 0 samples, for varied training conversations
+  SHLOKA_ADAPTER       folder of a LoRA adapter from scripts/train_lora.py, applied to the local model
+  SHLOKA_CHAT_EXAMPLE  0 = leave the worked example out of the chat prompt (for a fine-tuned guide)
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
@@ -23,45 +26,30 @@ import os
 from pathlib import Path
 
 from shloka import config
-from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator, OpenAICompatibleGenerator
+from shloka.answer.generator import generator_from_env
 from shloka.answer.service import AnswerService, AnswerSettings
 from shloka.api.app import create_app
 from shloka.api.feedback import FeedbackLog
 from shloka.api.ratelimit import RateLimiter
 from shloka.data.library import load_library
-from shloka.scriptures import BY_KEY
-from shloka.search.factory import DEFAULT_SEARCH, build_scored_search
-
-
-def build_generator(kind: str):
-    if kind == "none":
-        return None
-    if kind == "local":
-        return LocalTransformersGenerator(os.environ.get("SHLOKA_MODEL", DEFAULT_LOCAL_MODEL),
-                                          max_new_tokens=int(os.environ.get("SHLOKA_MAX_NEW_TOKENS", "0")) or None,
-                                          load_in_4bit=os.environ.get("SHLOKA_4BIT") == "1")
-    if kind == "openai":
-        return OpenAICompatibleGenerator(os.environ["SHLOKA_LLM_URL"], os.environ["SHLOKA_MODEL"])
-    raise ValueError(f"unknown SHLOKA_GENERATOR {kind!r}")
+from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
 
 
 def build_app():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     records = load_library()
-    search_name = os.environ.get("SHLOKA_SEARCH", DEFAULT_SEARCH)
-    by_default = [r for r in records if BY_KEY[r["scripture"]].searched_by_default]
-    on_request = {
-        key: build_scored_search([r for r in records if r["scripture"] == key], search_name)
-        for key in dict.fromkeys(r["scripture"] for r in records) if not BY_KEY[key].searched_by_default
-    }
+    main_search, on_request = build_library_searches(records, os.environ.get("SHLOKA_SEARCH", DEFAULT_SEARCH))
     settings = AnswerSettings()
     if "SHLOKA_MIN_SCORE" in os.environ:
         settings = AnswerSettings(top_k=settings.top_k, min_score=float(os.environ["SHLOKA_MIN_SCORE"]),
                                   max_question_chars=settings.max_question_chars)
+    if os.environ.get("SHLOKA_CHAT_EXAMPLE") == "0":
+        settings = AnswerSettings(top_k=settings.top_k, min_score=settings.min_score,
+                                  max_question_chars=settings.max_question_chars, chat_example=False)
     service = AnswerService(
         records,
-        build_scored_search(by_default, search_name),
-        build_generator(os.environ.get("SHLOKA_GENERATOR", "none")),
+        main_search,
+        generator_from_env(os.environ.get("SHLOKA_GENERATOR", "none")),
         settings,
         scripture_searches=on_request,
     )

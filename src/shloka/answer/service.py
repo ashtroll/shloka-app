@@ -44,6 +44,7 @@ class AnswerSettings:
     # out-of-scope examples so far: recalibrate when the eval set grows or the search method changes.
     min_score: float = 0.48
     max_question_chars: int = 500
+    chat_example: bool = True     # the worked example in the chat prompt; off for a fine-tuned guide
 
 
 GUIDANCE_MAX_VERSES = 5
@@ -322,7 +323,7 @@ class AnswerService:
         if self._generator is not None:
             context = self._context(verses)
             messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None,
-                                           loose=loose and bool(results))
+                                           loose=loose and bool(results), with_example=self.settings.chat_example)
             reply, status, problems = self._generate_checked(
                 messages, context, latest, conversation=True, quotable=user_turns, previous_reply=last_guide)
         cited = cited_ids(reply) if reply else []

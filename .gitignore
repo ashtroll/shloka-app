@@ -41,3 +41,7 @@ desktop.ini
 
 # Model output runs (reviewed in the notebook, not committed)
 evals/runs/
+
+# Generated training data and trained adapters (rebuilt by scripts)
+data/training/
+models/

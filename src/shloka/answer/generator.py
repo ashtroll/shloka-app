@@ -43,12 +43,18 @@ def default_max_new_tokens(model_name: str) -> int:
 
 class LocalTransformersGenerator:
     def __init__(self, model_name: str = DEFAULT_LOCAL_MODEL, max_new_tokens: int | None = None,
-                 load_in_4bit: bool = False):
-        """load_in_4bit (needs a CUDA GPU and bitsandbytes) lets a 7B model fit in about 6 GB."""
+                 load_in_4bit: bool = False, temperature: float = 0.0, adapter: str | None = None):
+        """load_in_4bit (needs a CUDA GPU and bitsandbytes) lets a 7B model fit in about 6 GB.
+        temperature 0 decodes greedily (answers); above 0 samples (varied training conversations).
+        adapter: a LoRA adapter folder trained by scripts/train_lora.py, applied on top of the model."""
+        import threading
+
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        self.name = model_name + (" (4-bit)" if load_in_4bit else "")
+        self.name = model_name + (f" + {adapter}" if adapter else "") + (" (4-bit)" if load_in_4bit else "")
+        self.temperature = temperature
+        self._lock = threading.Lock()  # one GPU: callers on several threads take turns
         self.max_new_tokens = max_new_tokens or default_max_new_tokens(model_name)
         self._torch = torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -60,15 +66,19 @@ class LocalTransformersGenerator:
             self._model = AutoModelForCausalLM.from_pretrained(model_name, quantization_config=quant, device_map="auto")
         else:
             self._model = AutoModelForCausalLM.from_pretrained(model_name, dtype=dtype).to(device)
+        if adapter:
+            from peft import PeftModel
+            self._model = PeftModel.from_pretrained(self._model, adapter)
         self._model.eval()
 
     def generate(self, messages: list[dict]) -> str:
         prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         inputs = self._tokenizer(prompt, return_tensors="pt").to(self._model.device)
-        with self._torch.no_grad():
+        sampling = {"do_sample": True, "temperature": self.temperature, "top_p": 0.95} if self.temperature > 0 \
+            else {"do_sample": False}
+        with self._lock, self._torch.no_grad():
             output = self._model.generate(
-                **inputs, max_new_tokens=self.max_new_tokens, do_sample=False,
-                pad_token_id=self._tokenizer.eos_token_id,
+                **inputs, max_new_tokens=self.max_new_tokens, pad_token_id=self._tokenizer.eos_token_id, **sampling,
             )
         new_tokens = output[0][inputs["input_ids"].shape[1]:]
         return strip_thinking(self._tokenizer.decode(new_tokens, skip_special_tokens=True),
@@ -76,16 +86,33 @@ class LocalTransformersGenerator:
 
 
 class OpenAICompatibleGenerator:
-    def __init__(self, base_url: str, model: str, timeout: float = 60.0):
+    def __init__(self, base_url: str, model: str, timeout: float = 300.0, temperature: float = 0.0):
         self.name = model
+        self.temperature = temperature
         self._url = base_url.rstrip("/") + "/v1/chat/completions"
         self._model = model
         self._timeout = timeout
 
     def generate(self, messages: list[dict]) -> str:
-        body = json.dumps({"model": self._model, "messages": messages, "temperature": 0}).encode("utf-8")
+        body = json.dumps({"model": self._model, "messages": messages, "temperature": self.temperature}).encode("utf-8")
         request = urllib.request.Request(self._url, data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=self._timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
         return strip_thinking(payload["choices"][0]["message"]["content"] or "",
                               thinking_started="thinking" in self._model.lower())
+
+
+def generator_from_env(kind: str):
+    """The answer model named by the SHLOKA_* environment variables (see shloka.api.main)."""
+    if kind == "none":
+        return None
+    if kind == "local":
+        return LocalTransformersGenerator(os.environ.get("SHLOKA_MODEL", DEFAULT_LOCAL_MODEL),
+                                          max_new_tokens=int(os.environ.get("SHLOKA_MAX_NEW_TOKENS", "0")) or None,
+                                          load_in_4bit=os.environ.get("SHLOKA_4BIT") == "1",
+                                          temperature=float(os.environ.get("SHLOKA_TEMPERATURE", "0")),
+                                          adapter=os.environ.get("SHLOKA_ADAPTER") or None)
+    if kind == "openai":
+        return OpenAICompatibleGenerator(os.environ["SHLOKA_LLM_URL"], os.environ["SHLOKA_MODEL"],
+                                         temperature=float(os.environ.get("SHLOKA_TEMPERATURE", "0")))
+    raise ValueError(f"unknown SHLOKA_GENERATOR {kind!r}")

@@ -76,3 +76,16 @@ def build_methods(records: list[dict], names: tuple[str, ...] | list[str]) -> di
         else:
             raise ValueError(f"unknown search method {name!r}")
     return methods
+
+
+def build_library_searches(records: list[dict], name: str = DEFAULT_SEARCH):
+    """(main search, {scripture key: search}) for a library of scriptures: the main search covers the
+    scriptures searched by default; each of the others gets its own, used when a message names it."""
+    from shloka.scriptures import BY_KEY
+
+    by_default = [r for r in records if BY_KEY[r["scripture"]].searched_by_default]
+    on_request = {
+        key: build_scored_search([r for r in records if r["scripture"] == key], name)
+        for key in dict.fromkeys(r["scripture"] for r in records) if not BY_KEY[key].searched_by_default
+    }
+    return build_scored_search(by_default, name), on_request

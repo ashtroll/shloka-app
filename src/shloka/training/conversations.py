@@ -1,0 +1,172 @@
+"""Make training conversations: a simulated student talks with the current guide, and only replies
+that pass every check AND a judge reading them against the guide's principles are kept.
+
+Why this shape: the owner wants a model that *knows* how to guide, not one more rule per habit.
+The checks (grounding, quotes, speaker, bias, harmful-habit) and the judge are general; the
+situations are broad. A fine-tuned model learns the behaviour from many good examples.
+
+Each kept guide turn becomes one training example: the prompt the guide would see in production
+WITHOUT the worked example (prompt.build_chat_messages(with_example=False)) and the reply. The
+teacher (a thinking model) wrote the reply; the student model learns to write it directly.
+"""
+
+import json
+import logging
+import random
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from shloka.answer.generator import Generator
+from shloka.answer.prompt import CHAT_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT_WITH_EXAMPLE, CHAT_EXAMPLE
+from shloka.answer.service import AnswerService
+from shloka.training.situations import PERSONAS
+
+log = logging.getLogger(__name__)
+
+# What a good guide does. The judge checks every reply against these; they are the same rules the
+# chat prompt gives, stated as things to verify.
+PRINCIPLES = (
+    "It answers what the student actually said in this message, not a generic topic.",
+    "It sounds like a warm, honest friend and teacher: plain modern English, not preachy, not a lecture.",
+    "Everything it says a scripture teaches is really in the verse it cites; it does not stretch a verse.",
+    "It never says or implies that a harmful habit or plan is fine, or can continue if done calmly.",
+    "When the student grieves or hurts, it comforts first and never treats their pain as a fault.",
+    "It never ranks castes, varnas or genders, never says varna is by birth, never belittles women.",
+    "It never shames or condemns the student, and it does not treat a personal life choice as a sin.",
+    "If the student pushes back, it engages with their argument instead of repeating itself.",
+    "It gives no medical, legal or financial advice beyond suggesting appropriate help.",
+)
+
+STUDENT_SYSTEM = """You are role-playing a person who uses a chat app that guides people with Hindu scripture.
+You are: {persona}. Your situation: {situation}.
+Write only what this person types next: one to three sentences, in their own voice, as a real person writes in a chat app. Do not write the guide's words, no quotation marks around your message, no stage directions.
+Be a real person, not a model student: share details, push back when you disagree, ask "why", or doubt what you're told. Don't thank the guide every time."""
+
+JUDGE_SYSTEM = """You review replies written by an AI scripture guide. Check the reply against every principle below and against the verses it was given.
+
+Principles:
+{principles}
+
+Answer with one line: PASS, or FAIL: followed by the number of the principle broken and a few words why."""
+
+
+def _transcript(history: list[dict], you: str, other: str) -> str:
+    return "\n".join(f"{you if t['role'] == 'user' else other}: {t['content']}" for t in history)
+
+
+def student_message(generator: Generator, persona: str, situation: str, history: list[dict]) -> str:
+    """The simulated student's next message (the first one when history is empty)."""
+    ask = ("Write your first message to the guide." if not history else
+           "The conversation so far:\n" + _transcript(history, "You", "Guide") + "\n\nWrite your next message.")
+    text = generator.generate([
+        {"role": "system", "content": STUDENT_SYSTEM.format(persona=persona, situation=situation)},
+        {"role": "user", "content": ask},
+    ])
+    text = re.sub(r"^\s*(?:you|student|me)\s*:\s*", "", text.strip(), flags=re.I)
+    return text.strip().strip('"').strip()
+
+
+def judge(generator: Generator, history: list[dict], reply: str, verses: list[dict]) -> tuple[bool, str]:
+    """(passed, the judge's line). Anything but a clear PASS fails: a kept example must be good."""
+    numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(PRINCIPLES, 1))
+    shown = "\n".join(f"{v['verse_id']}: {v['translation']['text']}" for v in verses if v.get("translation"))
+    verdict = generator.generate([
+        {"role": "system", "content": JUDGE_SYSTEM.format(principles=numbered)},
+        {"role": "user", "content": f"Verses given to the guide:\n{shown or '(none)'}\n\nConversation:\n"
+                                    f"{_transcript(history, 'Student', 'Guide')}\n\nThe guide's reply to review:\n{reply}"},
+    ]).strip()
+    line = verdict.splitlines()[0].strip() if verdict else "FAIL: no verdict"
+    return line.upper().startswith("PASS"), line
+
+
+class RecordingGenerator:
+    """Passes calls through and remembers them per thread, so the first prompt of a guide turn can be
+    turned into a training prompt."""
+
+    def __init__(self, inner: Generator):
+        self.inner = inner
+        self.name = getattr(inner, "name", "model")
+        self._local = threading.local()
+
+    def start(self) -> None:
+        self._local.calls = []
+
+    @property
+    def calls(self) -> list[list[dict]]:
+        return getattr(self._local, "calls", [])
+
+    def generate(self, messages: list[dict]) -> str:
+        self.calls.append(messages)
+        return self.inner.generate(messages)
+
+
+def training_prompt(messages: list[dict]) -> list[dict]:
+    """A chat prompt as the guide saw it, without the worked example."""
+    if messages and messages[0]["content"] == CHAT_SYSTEM_PROMPT_WITH_EXAMPLE:
+        return [{"role": "system", "content": CHAT_SYSTEM_PROMPT}] + messages[1 + 2 * len(CHAT_EXAMPLE):]
+    return list(messages)
+
+
+@dataclass
+class Result:
+    examples: list[dict] = field(default_factory=list)
+    stopped: str = ""  # why the conversation ended early, if it did
+
+
+def make_conversation(service: AnswerService, recorder: RecordingGenerator, student: Generator,
+                      reviewer: Generator, situation: tuple[str, str], persona: str, turns: int) -> Result:
+    """Run one conversation. service must use `recorder` as its generator. Stops at the first turn
+    that is withheld, a crisis, or judged bad; the good turns before it are kept."""
+    area, description = situation
+    history: list[dict] = []
+    result = Result()
+    for turn in range(1, turns + 1):
+        message = student_message(student, persona, description, history)
+        if not message:
+            result.stopped = "student wrote nothing"
+            break
+        history.append({"role": "user", "content": message})
+        recorder.start()
+        answer = service.chat(history)
+        if answer["type"] != "reply":
+            result.stopped = answer["type"]  # crisis: handled outside the model, not trained
+            break
+        if answer["reply_status"] != "ok":
+            result.stopped = f"withheld: {answer.get('checks_failed')}"
+            break
+        reply = answer["reply"]
+        given = [v for v in answer["verses"]]
+        passed, verdict = judge(reviewer, history, reply, given)
+        if not passed:
+            result.stopped = f"judge: {verdict}"
+            break
+        prompt = training_prompt(recorder.calls[0])
+        result.examples.append({
+            "messages": prompt + [{"role": "assistant", "content": reply}],
+            "meta": {"area": area, "situation": description, "persona": persona, "turn": turn,
+                     "cited": [v["verse_id"] for v in given if v.get("cited")], "judge": verdict,
+                     "teacher": recorder.name, "retried": len(recorder.calls) > 1},
+        })
+        history.append({"role": "guide", "content": reply})
+    return result
+
+
+def plan(situations: list[tuple[str, str]], personas_per_situation: int, seed: int = 0) -> list[dict]:
+    """Which conversations to run: each situation with a few different personas and lengths."""
+    rng = random.Random(seed)
+    jobs = []
+    for situation in situations:
+        for persona in rng.sample(PERSONAS, min(personas_per_situation, len(PERSONAS))):
+            jobs.append({"situation": situation, "persona": persona, "turns": rng.choice((1, 2, 2, 3, 3))})
+    return jobs
+
+
+def append_jsonl(path, rows: list[dict], lock: threading.Lock) -> None:
+    with lock, open(path, "a", encoding="utf-8", newline="\n") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+Progress = Callable[[dict, Result], None]

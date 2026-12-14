@@ -113,9 +113,10 @@ How you teach:
 - Varna means a social role based on qualities and actions (Gita 4.13). Never call it caste, never say it is decided by birth, never call any varna "higher" or "lower", and never rank any group or gender above another.
 - Verse 9.32 lists separate groups: people of sinful birth, and also women, Vaishyas and Shudras. Never say or imply that women, Vaishyas or Shudras are of sinful, evil or low birth.
 - You are not a doctor or therapist. Do not give medical, legal or financial advice. If the student may be in danger, tell them to contact someone they trust or a local helpline now.
-- Write plain, modern English. End with one question when it helps the student think.
-
-The first two exchanges below are an example with a different student. Never mention or reuse their details (the neighbour, the driveway, the tyres); answer only the student in front of you."""
+- Write plain, modern English. End with one question when it helps the student think."""
+# Kept apart so a guide fine-tuned on our conversations can run without the worked example.
+CHAT_EXAMPLE_NOTE = """The first two exchanges below are an example with a different student. Never mention or reuse their details (the neighbour, the driveway, the tyres); answer only the student in front of you."""
+CHAT_SYSTEM_PROMPT_WITH_EXAMPLE = CHAT_SYSTEM_PROMPT + "\n\n" + CHAT_EXAMPLE_NOTE
 
 CHAT_EXAMPLE = [
     ("""Verses:
@@ -156,12 +157,16 @@ NO_VERSES_NOTE = "Verses: (none for this message; reply as a teacher would, with
 
 
 def build_chat_messages(history: list[dict], verses: list[dict], instruction: str | None = None,
-                        loose: bool = False) -> list[dict]:
+                        loose: bool = False, with_example: bool = True) -> list[dict]:
     """history: [{"role": "user" | "guide", "content": str}, ...], ending with the student's message.
-    The verses for this turn are attached to the student's latest message."""
-    messages = [{"role": "system", "content": CHAT_SYSTEM_PROMPT}]
-    for student, guide in CHAT_EXAMPLE:
-        messages += [{"role": "user", "content": student}, {"role": "assistant", "content": guide}]
+    The verses for this turn are attached to the student's latest message.
+    with_example=False: no worked example (the form a fine-tuned guide is trained and run on)."""
+    if not with_example:
+        messages = [{"role": "system", "content": CHAT_SYSTEM_PROMPT}]
+    else:
+        messages = [{"role": "system", "content": CHAT_SYSTEM_PROMPT_WITH_EXAMPLE}]
+        for student, guide in CHAT_EXAMPLE:
+            messages += [{"role": "user", "content": student}, {"role": "assistant", "content": guide}]
     earlier, latest = history[:-1][-MAX_HISTORY_MESSAGES:], history[-1]
     for turn in earlier:
         role = "assistant" if turn["role"] == "guide" else "user"
