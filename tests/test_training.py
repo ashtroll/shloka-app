@@ -17,7 +17,7 @@ class Scripted:
     def __init__(self, guide_replies, verdicts=("PASS",)):
         self.guide_replies, self.verdicts = list(guide_replies), list(verdicts)
 
-    def generate(self, messages):
+    def generate(self, messages, max_new_tokens=None):
         system = messages[0]["content"]
         if system.startswith("You are role-playing"):
             return "Student: I failed my exam again and my father is angry."

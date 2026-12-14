@@ -33,7 +33,7 @@ def strip_thinking(text: str, thinking_started: bool = False) -> str:
 class Generator(Protocol):
     name: str
 
-    def generate(self, messages: list[dict]) -> str: ...
+    def generate(self, messages: list[dict], max_new_tokens: int | None = None) -> str: ...
 
 
 def default_max_new_tokens(model_name: str) -> int:
@@ -71,14 +71,15 @@ class LocalTransformersGenerator:
             self._model = PeftModel.from_pretrained(self._model, adapter)
         self._model.eval()
 
-    def generate(self, messages: list[dict]) -> str:
+    def generate(self, messages: list[dict], max_new_tokens: int | None = None) -> str:
+        """max_new_tokens overrides the default for this call (a judge needs room to reason)."""
         prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         inputs = self._tokenizer(prompt, return_tensors="pt").to(self._model.device)
         sampling = {"do_sample": True, "temperature": self.temperature, "top_p": 0.95} if self.temperature > 0 \
             else {"do_sample": False}
         with self._lock, self._torch.no_grad():
             output = self._model.generate(
-                **inputs, max_new_tokens=self.max_new_tokens, pad_token_id=self._tokenizer.eos_token_id, **sampling,
+                **inputs, max_new_tokens=max_new_tokens or self.max_new_tokens, pad_token_id=self._tokenizer.eos_token_id, **sampling,
             )
         new_tokens = output[0][inputs["input_ids"].shape[1]:]
         return strip_thinking(self._tokenizer.decode(new_tokens, skip_special_tokens=True),
@@ -93,8 +94,11 @@ class OpenAICompatibleGenerator:
         self._model = model
         self._timeout = timeout
 
-    def generate(self, messages: list[dict]) -> str:
-        body = json.dumps({"model": self._model, "messages": messages, "temperature": self.temperature}).encode("utf-8")
+    def generate(self, messages: list[dict], max_new_tokens: int | None = None) -> str:
+        request_body = {"model": self._model, "messages": messages, "temperature": self.temperature}
+        if max_new_tokens:
+            request_body["max_tokens"] = max_new_tokens
+        body = json.dumps(request_body).encode("utf-8")
         request = urllib.request.Request(self._url, data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=self._timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))

@@ -25,6 +25,11 @@ from shloka.training.situations import PERSONAS
 
 log = logging.getLogger(__name__)
 
+# A thinking model reasons before its one-line verdict; the judge's long prompt needs more room
+# than a reply does, or the verdict never comes (seen in the laptop pilot: 3 of 4 empty).
+JUDGE_TOKENS = 4096
+STUDENT_TOKENS = 1536
+
 # What a good guide does. The judge checks every reply against these; they are the same rules the
 # chat prompt gives, stated as things to verify.
 PRINCIPLES = (
@@ -63,7 +68,7 @@ def student_message(generator: Generator, persona: str, situation: str, history:
     text = generator.generate([
         {"role": "system", "content": STUDENT_SYSTEM.format(persona=persona, situation=situation)},
         {"role": "user", "content": ask},
-    ])
+    ], max_new_tokens=STUDENT_TOKENS)
     text = re.sub(r"^\s*(?:you|student|me)\s*:\s*", "", text.strip(), flags=re.I)
     return text.strip().strip('"').strip()
 
@@ -76,7 +81,7 @@ def judge(generator: Generator, history: list[dict], reply: str, verses: list[di
         {"role": "system", "content": JUDGE_SYSTEM.format(principles=numbered)},
         {"role": "user", "content": f"Verses given to the guide:\n{shown or '(none)'}\n\nConversation:\n"
                                     f"{_transcript(history, 'Student', 'Guide')}\n\nThe guide's reply to review:\n{reply}"},
-    ]).strip()
+    ], max_new_tokens=JUDGE_TOKENS).strip()
     line = verdict.splitlines()[0].strip() if verdict else "FAIL: no verdict"
     return line.upper().startswith("PASS"), line
 
@@ -97,9 +102,9 @@ class RecordingGenerator:
     def calls(self) -> list[list[dict]]:
         return getattr(self._local, "calls", [])
 
-    def generate(self, messages: list[dict]) -> str:
+    def generate(self, messages: list[dict], max_new_tokens: int | None = None) -> str:
         self.calls.append(messages)
-        return self.inner.generate(messages)
+        return self.inner.generate(messages, max_new_tokens) if max_new_tokens else self.inner.generate(messages)
 
 
 def training_prompt(messages: list[dict]) -> list[dict]:
