@@ -17,6 +17,7 @@ from shloka.answer.generator import Generator
 from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.condone import condoned_habits
+from shloka.scriptures import ID_PATTERN, named_verses
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
 
@@ -59,17 +60,11 @@ CHAT_LOOSE_VERSES = 2
 LOG_REJECTED = os.environ.get("SHLOKA_LOG_REJECTED") == "1"
 
 
-_SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[BG\d+\.\d+\])*["'”’*)]*""")
+_SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[""" + ID_PATTERN + r"""\])*["'”’*)]*""")
 
 
-_NAMED_VERSE = re.compile(r"\b(?:bg|gita|verse|verses|shloka|sloka)\s*(\d{1,2})[.:](\d{1,3})\b", re.IGNORECASE)
 REPEAT_RATIO = 0.6
 REPEAT_PROBLEM = "repeats your previous reply; answer what the student just said"
-
-
-def named_verses(message: str) -> list[str]:
-    """Verse references in a student's message: "Gita 4.13", "verse 9.32", "BG 2:47"."""
-    return list(dict.fromkeys(f"BG{c}.{v}" for c, v in _NAMED_VERSE.findall(message)))
 
 
 def repeats(reply: str, previous: str) -> bool:

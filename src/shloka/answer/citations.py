@@ -18,7 +18,10 @@ import difflib
 import re
 import unicodedata
 
-CITATION = re.compile(r"\[(BG\d+\.\d+)\]")
+from shloka.scriptures import BY_PREFIX, ID_PATTERN, SCRIPTURES, VERSE_ID
+
+CITATION = re.compile(rf"\[({ID_PATTERN})\]")
+_HAS_CITATION = re.compile(rf"\[{ID_PATTERN}\]")
 # Every pair of quote marks on one line, short ones included: skipping a short scare quote like
 # "deserves" would turn its closing mark into an opening one and pair marks across sentences.
 QUOTE = re.compile(r"[\"“]([^\"”\n]*)[\"”]")
@@ -26,18 +29,22 @@ MIN_QUOTE_WORDS = 4  # shorter quoted phrases ("win", "what others do") are emph
 # Models also quote in *italics*; an italic span of four or more words is checked like a quotation.
 ITALIC_QUOTE = re.compile(r"(?<![*\w])\*([^*\n]{12,})\*(?![*\w])")
 
-# BG2.47 / BG 2.47 / BG2.47-48 / BG 1.29–30, optionally inside [ ] or ( ).
-_LOOSE = re.compile(r"[\[(]?\bBG\s?(\d{1,2})\.(\d{1,3})(?:\s?[-–]\s?(\d{1,3}))?\b[\])]?")
+# BG2.47 / BG 2.47 / BG2.47-48 / BG 1.29–30 / VR 2.33.5 / KAU1.2.3, optionally inside [ ] or ( ).
+_LOOSE = re.compile(r"[\[(]?\b(" + "|".join(sorted((x.prefix for x in SCRIPTURES), key=len, reverse=True))
+                    + r")\s?(\d{1,3}(?:[.:]\d{1,3}){0,2})(?:\s?[-–]\s?(\d{1,3}))?\b[\])]?")
 _ROLEPLAY = re.compile(r"\[[^\]]{0,40}\b(speaking|said|says)\b[^\]]{0,10}\]", re.IGNORECASE)
 
 
 def normalize_citations(answer: str) -> str:
     def repl(m: re.Match) -> str:
-        chapter, first, last = int(m.group(1)), int(m.group(2)), m.group(3)
+        scripture, numbers, last = BY_PREFIX[m.group(1)], re.split(r"[.:]", m.group(2)), m.group(3)
+        if len(numbers) != len(scripture.levels):
+            return m.group(0)
+        head, first = numbers[:-1], int(numbers[-1])
         last = int(last) if last else first
         if last < first or last - first > 10:
             last = first
-        return " ".join(f"[BG{chapter}.{v}]" for v in range(first, last + 1))
+        return " ".join("[" + scripture.prefix + ".".join(head + [str(v)]) + "]" for v in range(first, last + 1))
     return _LOOSE.sub(repl, answer)
 
 
@@ -95,7 +102,8 @@ def cited_ids(answer: str) -> list[str]:
 # A sentence that tells the reader what the scripture or Krishna teaches. In a conversation the guide
 # may speak in its own voice without citing, but such a sentence must cite its verse.
 _SCRIPTURE_CLAIM = re.compile(
-    r"\b(krishna|kṛṣṇa|the gita|bhagavad gita|the lord|scripture|this verse|the verse)\b[^.?!]{0,80}?"
+    r"\b(krishna|kṛṣṇa|the gita|bhagavad gita|the lord|scripture|this verse|the verse|the upanishads?|"
+    r"the ramayana|valmiki|patanjali|the yoga sutras?|yama)\b[^.?!]{0,80}?"
     r"\b(says?|said|teach(es|ing)?|tells?|warns?|describes?|explains?|asks?|points?|calls?|shows?|states?|means?|answer)\b",
     re.IGNORECASE)
 # "Krishna did not say violence is fine": rebutting a misreading needs no verse of its own.
@@ -110,15 +118,18 @@ _PRONOUN_CLAIM = re.compile(
     r"\bhe\b[^.?!]{0,40}?\b(says?|said|teach(es)?|taught|tells?|told|warns?|describes?|explains?|calls?|"
     r"shows?|states?|means?|promises?)\b",
     re.IGNORECASE)
-_KRISHNA = re.compile(r"\b(krishna|kṛṣṇa|the lord)\b", re.IGNORECASE)
+_KRISHNA = re.compile(r"\b(krishna|kṛṣṇa|the lord|rama|patanjali|yama)\b", re.IGNORECASE)
+_ONLY_KRISHNA = re.compile(r"\b(?:krishna|kṛṣṇa)\b", re.IGNORECASE)
 # "So, the Gita teaches..." right after a cited sentence sums up what was just cited.
 _CONCLUSION = re.compile(r"^(?:so|thus|this means|that means|in other words)\b", re.IGNORECASE)
-_CITATION_DOT = re.compile(r"\[(BG\d+)\.(\d+)\]")
+_CITATION_DOT = re.compile(rf"\[{ID_PATTERN}\]")
+_MASKED_CITATION = re.compile(r"\[[A-Z]{2,3}\d+(?::\d+)*\]")
 _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
 
 _FIRST_PERSON = re.compile(r"^(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|my)\b", re.IGNORECASE)
-_SCRIPTURE_WORDS = re.compile(r"\[BG|\b(?:krishna|kṛṣṇa|gita|lord|verse|scripture|arjuna)\b", re.IGNORECASE)
+_SCRIPTURE_WORDS = re.compile(rf"\[{ID_PATTERN}\]|\b(?:krishna|kṛṣṇa|gita|lord|verse|scripture|arjuna|upanishads?|"
+                              r"ramayana|rama|sita|patanjali|sutras?|yama|nachiketa)\b", re.IGNORECASE)
 
 
 def _self_talk(answer: str, match: re.Match) -> bool:
@@ -136,17 +147,17 @@ def uncited_claims(answer: str) -> list[str]:
     """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
     A citation right after the sentence's full stop counts for that sentence."""
     answer = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
-    masked = _CITATION_DOT.sub(r"[\1:\2]", answer)  # keep "[BG2.47]" from splitting a sentence
+    masked = _CITATION_DOT.sub(lambda m: m.group(0).replace(".", ":"), answer)  # "[BG2.47]" must not split a sentence
     # A quotation is one unit even when it holds several sentences.
     masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
-    masked = re.sub(r"([.?!])\s*((?:\[BG\d+:\d+\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
+    masked = re.sub(r"([.?!])\s*((?:\[[A-Z]{2,3}\d+(?::\d+)*\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
     found = []
     previous = ""
     for sentence in _SENTENCE.findall(masked):
         text = sentence.strip()
         claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
-        sums_up = _CONCLUSION.search(text) and "[BG" in previous
-        if claim and "[BG" not in text and not text.endswith("?") and not _DENIAL.search(text) and not sums_up:
+        sums_up = _CONCLUSION.search(text) and _MASKED_CITATION.search(previous)
+        if claim and not _MASKED_CITATION.search(text) and not text.endswith("?") and not _DENIAL.search(text) and not sums_up:
             found.append(text)
         if text:
             previous = text
@@ -185,4 +196,12 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
         speaker = (speakers or {}).get(verse_id)
         if speaker and speaker != "Krishna" and speaker.lower() not in lowered:
             problems.append(f"cites {verse_id} without saying it is spoken by {speaker}")
+    # Krishna speaks in the Gita, not in the Upanishads, the Yoga Sutras or the Ramayana.
+    for m in CITATION.finditer(answer):
+        if m.group(1).startswith("BG"):
+            continue
+        start = max(answer.rfind(c, 0, m.start()) for c in ".?!\n")
+        if _ONLY_KRISHNA.search(answer[start + 1:m.start()]):
+            title = BY_PREFIX[VERSE_ID.fullmatch(m.group(1)).group(1)].title
+            problems.append(f"attributes {m.group(1)} to Krishna, but it is from the {title}")
     return problems
