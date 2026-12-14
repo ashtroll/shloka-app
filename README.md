@@ -59,7 +59,7 @@ python scripts/build_scriptures.py       # data/processed/<scripture>.jsonl
 | Mundaka, Prashna, Aitareya Upanishads | S. Sitarama Sastri (Madras, 1898-1928), public domain; transcribed from scans, each word checked against two or three scans | 164 |
 | Mandukya Upanishad | Manilal N. Dvivedi (Bombay, 1894), public domain; transcribed from a scan | 12 |
 | Taittiriya Upanishad | Swami Sharvananda (Ramakrishna Math, Madras, 1921); transcribed from two scans. Cited by valli.anuvaka | 30 |
-| Chandogya Upanishad | Ganganatha Jha (Madras: V.C. Seshacharri, 1899-1923), public domain; transcribed from three scans, chapters 5-8 so far (the five fires and the two paths, Uddalaka and Svetaketu, Narada and Sanatkumara, Indra and Prajapati). Cited by chapter.section.verse | 270 |
+| Chandogya Upanishad | Ganganatha Jha (Madras: V.C. Seshacharri, 1899-1923), public domain; transcribed from scans of vols. 3 and 4, chapters 1 and 5-8 so far (Om and the udgitha, the five fires and the two paths, Uddalaka and Svetaketu, Narada and Sanatkumara, Indra and Prajapati). Cited by chapter.section.verse | 374 |
 | Yoga Sutras | Swami Vivekananda, *Raja-Yoga* (1896), public domain | 195 |
 | Valmiki Ramayana | Manmatha Nath Dutt (1891-94), public domain, via the [Itihasa](https://huggingface.co/datasets/rahular/itihasa) corpus; verse numbers matched to the Sanskrit of [DharmicData](https://github.com/bhavykhatri/DharmicData) | 14,731 |
 | Mahabharata | Manmatha Nath Dutt (1895-1905), public domain, via Itihasa; numbered by the Pune Critical Edition, with each verse's speaker (Bhishma, Vidura, Krishna...). The Gita chapters are left to the Gita itself | 55,210 |

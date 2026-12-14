@@ -52,7 +52,10 @@ BOOKS = {
                                ["hsba_taittiriya-upanishad-translated-with-notes-by-swami-sharvananda (1921)",
                                 "taittiriya_upanishad (1921)"]),
     "jha_chandogya": (JHA, "chandogya_upanishad",
-                      ["ChandogyaUpanishadWithShankaraBhashya-EnglishTranslationPart2 (Madras reprint)",
+                      ["UpanishadsAndSriSankarasCommentaryVol.3 (vol. 3)",
+                       "ChandogyaUpanishadWithShankaraBhashya-EnglishTranslationPart1 (vol. 3, Madras reprint)",
+                       "in.ernet.dli.2015.106211 (vol. 3)", "in.ernet.dli.2015.99618 (vol. 3, 1899)",
+                       "ChandogyaUpanishadWithShankaraBhashya-EnglishTranslationPart2 (vol. 4, Madras reprint)",
                        "in.ernet.dli.2015.106212 (vol. 4)", "in.ernet.dli.2015.195978 (vol. 4, 1923)"]),
 }
 
