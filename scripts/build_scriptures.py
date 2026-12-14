@@ -22,7 +22,8 @@ from collections import Counter
 from pathlib import Path
 
 from shloka import config
-from shloka.data.sources import dutt_mahabharata, dutt_ramayana, paramananda, vivekananda_yoga_sutras
+from shloka.data.sources import (dutt_mahabharata, dutt_ramayana, paramananda, sitarama_upanishads,
+                                  vivekananda_yoga_sutras)
 
 
 def write(records: list[dict], path: Path) -> str:
@@ -34,6 +35,7 @@ def write(records: list[dict], path: Path) -> str:
 def main() -> int:
     raw = config.RAW_DIR
     records = (paramananda.parse(raw / "paramananda_upanishads" / "pg3283.txt")
+               + sitarama_upanishads.parse(config.PROJECT_ROOT / "data" / "transcriptions")
                + vivekananda_yoga_sutras.parse(raw / "vivekananda_yoga_sutras")
                + dutt_ramayana.build(raw / "itihasa", raw / "valmiki_ramayana")
                + dutt_mahabharata.build(raw / "itihasa_original" / "mahabharata.json", raw / "mahabharata_ce"))

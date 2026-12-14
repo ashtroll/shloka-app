@@ -135,8 +135,11 @@ def test_built_datasets_follow_the_shared_layout():
 
 def test_the_upanishads_in_general_means_all_of_them_and_one_named_means_that_one():
     from shloka.scriptures import scriptures_named
-    assert {s.key for s in scriptures_named("What do the Upanishads say about the Self?")} == {
-        "isha_upanishad", "kena_upanishad", "katha_upanishad"}
+    upanishads = {s.key for s in SCRIPTURES if s.key.endswith("_upanishad")}
+    assert {"isha_upanishad", "kena_upanishad", "katha_upanishad", "mundaka_upanishad"} <= upanishads
+    assert {s.key for s in scriptures_named("What do the Upanishads say about the Self?")} == upanishads
+    assert [s.key for s in scriptures_named("What does the Mundaka say about the two birds?")] == ["mundaka_upanishad"]
+    assert named_verses("Mundaka Upanishad 3.1.6: truth alone wins") == ["MUU3.1.6"]
     assert [s.key for s in scriptures_named("In the Katha Upanishad, Yama teaches Nachiketa")] == ["katha_upanishad"]
 
 

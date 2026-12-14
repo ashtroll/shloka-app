@@ -32,7 +32,7 @@ function el(tag, props = {}, ...children) {
 const DEVANAGARI_DIGITS = "०१२३४५६७८९";
 const toDevanagari = (s) => s.replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 // Verse ids: a scripture prefix and its numbers (BG2.47, KAU1.2.3, VR2.33.5). Short names for links.
-const SHORT_NAMES = { BG: "Gita", ISU: "Isha Up.", KEU: "Kena Up.", KAU: "Katha Up.", YS: "Yoga Sutra", VR: "Ramayana", MB: "Mahabharata" };
+const SHORT_NAMES = { BG: "Gita", ISU: "Isha Up.", KEU: "Kena Up.", KAU: "Katha Up.", MUU: "Mundaka Up.", YS: "Yoga Sutra", VR: "Ramayana", MB: "Mahabharata" };
 const ID_SOURCE = `(?:${Object.keys(SHORT_NAMES).sort((a, b) => b.length - a.length).join("|")})\\d{1,3}(?:\\.\\d{1,3}){0,2}`;
 const label = (id) => {
   const m = id.match(/^([A-Z]+)(.*)$/);
