@@ -78,10 +78,14 @@ def main() -> int:
                                                bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True))
     lora = LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
+    # newer transformers dropped warmup_ratio; a float below 1 in warmup_steps means the same thing
+    import dataclasses
+    warmup = ({"warmup_ratio": 0.05} if "warmup_ratio" in {f.name for f in dataclasses.fields(SFTConfig)}
+              else {"warmup_steps": 0.05})
     config = SFTConfig(
         output_dir=str(args.out), num_train_epochs=args.epochs, max_steps=args.max_steps,
         per_device_train_batch_size=1, gradient_accumulation_steps=16, learning_rate=args.lr,
-        lr_scheduler_type="cosine", warmup_ratio=0.05, logging_steps=5, eval_strategy="epoch",
+        lr_scheduler_type="cosine", **warmup, logging_steps=5, eval_strategy="epoch",
         save_strategy="epoch", save_total_limit=1, bf16=bf16, fp16=not bf16, gradient_checkpointing=True,
         max_length=args.max_length, completion_only_loss=True, report_to="none", seed=args.seed,
     )
