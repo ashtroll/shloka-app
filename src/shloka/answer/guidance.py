@@ -60,6 +60,13 @@ TOPICS: tuple[Topic, ...] = (
         ("BG3.37", "BG3.39", "BG2.64", "BG6.17"),
         re.compile(r"\b(?:addict(?:ed|ion)?|craving|cravings|can'?t\s+stop\s+(?:drinking|smoking|gambling|"
                    r"watching\s+porn|using|scrolling|eating)|gambl(?:e|ing)|binge|relapse)\b", re.I),
+        help_message=("If a habit feels out of your control, you don't have to fight it alone: a doctor or a "
+                      "support group can help, confidentially."),
+        instruction=("The student is struggling with a craving or habit. Be kind and do not shame them. Using "
+                     "only the verses provided, explain what Krishna teaches about craving and restraint. Never "
+                     "suggest the habit can go on if done calmly, mindfully, in moderation or with the right "
+                     "attitude: restraint in these verses means turning away from the craving, not indulging it "
+                     "peacefully. Do not add advice that is not in the verses."),
     ),
     Topic(
         "envy",

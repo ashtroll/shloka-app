@@ -53,20 +53,28 @@ def format_verses(verses: list[dict]) -> str:
 
 
 def retry_messages(messages: list[dict], rejected: str, problems: list[str],
-                   added_verses: list[dict] | None = None) -> list[dict]:
+                   added_verses: list[dict] | None = None, show_rejected: bool = True) -> list[dict]:
     """Ask once more after the checks rejected an answer, saying exactly what was wrong.
-    added_verses: verses the rejected answer cited without being given; their real text is shown."""
+    added_verses: verses the rejected answer cited without being given; their real text is shown.
+    show_rejected=False leaves the rejected text out and adds the reasons to the last message instead
+    (for a reply that copied an earlier one: showing the copy again only invites another)."""
     reasons = "\n".join(f"- {p}" for p in problems)
     shown = ""
     if added_verses:
         shown = ("\nYou cited verses you were not given. Here is their real text; cite them only if they "
                  "truly support your point:\n" + format_verses(added_verses).removeprefix("Verses:\n"))
+    rules = ("\nWrite the whole answer again, following every rule. Use quotation marks only for the exact "
+             "words of a verse or of the student, cite only verses whose text you have, and describe no group "
+             "as higher or lower.")
+    if not show_rejected and messages and messages[-1]["role"] == "user":
+        last = messages[-1]
+        note = ("\n\nNote: a first draft of this reply was rejected by our checks:\n" + reasons + shown
+                + "\nSay something new that answers this message: a different point, example or question."
+                + rules)
+        return messages[:-1] + [{"role": "user", "content": last["content"] + note}]
     return messages + [
         {"role": "assistant", "content": rejected},
-        {"role": "user", "content": "That answer was rejected by our checks:\n" + reasons + shown
-            + "\nWrite the whole answer again, following every rule. Use quotation marks only for the exact "
-              "words of a verse or of the student, cite only verses whose text you have, and describe no group "
-              "as higher or lower."},
+        {"role": "user", "content": "That answer was rejected by our checks:\n" + reasons + shown + rules},
     ]
 
 
@@ -136,6 +144,8 @@ assert all(f"{v['verse_id']} (spoken by Krishna): {v['translation']}" in CHAT_EX
 MAX_HISTORY_MESSAGES = 8  # earlier turns are dropped from the model's view (the page keeps them)
 
 
+FOLLOW_UP_NOTE = ("This continues the conversation above. Answer what the student just said; do not reuse "
+                  "sentences, examples or the closing question from your earlier replies.")
 LOOSE_VERSES_NOTE = "(These verses are only loosely related to the message. Use one only if it truly fits.)"
 NO_VERSES_NOTE = "Verses: (none for this message; reply as a teacher would, without mentioning verses)"
 
@@ -155,6 +165,9 @@ def build_chat_messages(history: list[dict], verses: list[dict], instruction: st
     verses_text = format_verses(verses) if verses else NO_VERSES_NOTE
     if verses and loose:
         verses_text = f"{verses_text}\n{LOOSE_VERSES_NOTE}"
-    note = f"\n\nNote: {instruction}" if instruction else ""
+    notes = [instruction] if instruction else []
+    if any(t["role"] == "guide" for t in earlier):
+        notes.append(FOLLOW_UP_NOTE)
+    note = "".join(f"\n\nNote: {n}" for n in notes)
     messages.append({"role": "user", "content": f"{verses_text}\n\nStudent: {latest['content']}{note}"})
     return messages

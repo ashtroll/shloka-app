@@ -16,6 +16,7 @@ from shloka.answer.citations import check_grounding, cited_ids, normalize_citati
 from shloka.answer.generator import Generator
 from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
 from shloka.safety.bias import find_bias_flags
+from shloka.safety.condone import condoned_habits
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
 
@@ -63,6 +64,7 @@ _SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[BG\d+\.\d+\])*["'”�
 
 _NAMED_VERSE = re.compile(r"\b(?:bg|gita|verse|verses|shloka|sloka)\s*(\d{1,2})[.:](\d{1,3})\b", re.IGNORECASE)
 REPEAT_RATIO = 0.6
+REPEAT_PROBLEM = "repeats your previous reply; answer what the student just said"
 
 
 def named_verses(message: str) -> list[str]:
@@ -214,7 +216,9 @@ class AnswerService:
         def check(text: str) -> list[str]:
             problems = check_grounding(text, provided, speakers, conversation=conversation, quotable=quotable)
             if previous_reply and repeats(text, previous_reply):
-                problems.append("repeats your previous reply; answer what the student just said")
+                problems.append(REPEAT_PROBLEM)
+            problems += [f"presents a harmful habit as fine ({m!r}); restraint means turning away from it"
+                         for m in condoned_habits(text)]
             return problems + [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
 
         def add_cited_verses(text: str) -> list[dict]:
@@ -233,7 +237,10 @@ class AnswerService:
         text = ""
         for attempt in range(1 + EXPLANATION_RETRIES):
             if attempt:
-                messages = retry_messages(messages, text, problems, add_cited_verses(text))
+                # A copy of the last reply is already in the conversation; showing it again only invites
+                # another copy, so a repeat is described without being shown.
+                messages = retry_messages(messages, text, problems, add_cited_verses(text),
+                                          show_rejected=REPEAT_PROBLEM not in problems)
             try:
                 text = drop_cut_off_ending(normalize_citations(self._generator.generate(messages)))
             except Exception:  # the model server being down must not break answers

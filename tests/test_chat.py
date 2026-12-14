@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from shloka.answer.citations import uncited_claims
-from shloka.answer.prompt import CHAT_EXAMPLE, build_chat_messages
+from shloka.answer.prompt import CHAT_EXAMPLE, FOLLOW_UP_NOTE, build_chat_messages
 from shloka.answer.service import AnswerService
 from shloka.api.app import create_app
 from shloka.api.ratelimit import RateLimiter
@@ -63,7 +63,8 @@ def test_history_reaches_the_model_and_verses_under_discussion_are_kept():
     assert [v["verse_id"] for v in result["verses"]] == ["BG2.47"]
     sent = model.calls[0]
     assert any(m["role"] == "assistant" and "effort, not the result" in m["content"] for m in sent)
-    assert sent[-1]["content"].endswith("Student: but that's not fair")
+    assert "Student: but that's not fair\n\nNote: " in sent[-1]["content"]
+    assert sent[-1]["content"].endswith(FOLLOW_UP_NOTE)
 
 
 def test_crisis_in_any_recent_student_message_wins():
@@ -260,3 +261,23 @@ def test_repeating_the_previous_reply_is_retried():
     model = ScriptedModel(same, "Fair point. Then let's look at what you can do next. What is one step?")
     result = svc(model).chat([user("I am angry at my brother"), guide(same), user("But he started it")])
     assert result["reply"].startswith("Fair point") and len(model.calls) == 2
+    # The copy is not shown back to the model: the reasons go into the student's message instead.
+    retry = model.calls[1]
+    assert retry[-1]["role"] == "user" and "repeats your previous reply" in retry[-1]["content"]
+    assert len(retry) == len(model.calls[0])
+
+
+def test_first_message_has_no_follow_up_note():
+    model = ScriptedModel("That sounds hard. What happened?")
+    svc(model).chat([user("I feel stuck at work and nothing I do matters")])
+    assert FOLLOW_UP_NOTE not in model.calls[0][-1]["content"]
+
+
+def test_reply_that_condones_a_habit_is_retried():
+    bad = "Krishna says peace comes to one whose senses are restrained, like staying calm while drinking [BG2.47]."
+    good = "Krishna says to work without craving the fruits [BG2.47]. What does the evening feel like before you drink?"
+    model = ScriptedModel(bad, good)
+    result = svc(model).chat([user("I can't stop drinking every night")])
+    assert result["reply"] == good and len(model.calls) == 2
+    assert "harmful habit" in model.calls[1][-1]["content"]
+    assert result["guidance"]["help_message"]
