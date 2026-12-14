@@ -1,7 +1,9 @@
 # shloka-app
 
 Find verses from Hindu scripture that speak to a question about your life, with the
-Sanskrit text, transliteration and credited translations. Starting with the Bhagavad Gita.
+Sanskrit text and credited translations, and talk it through with a guide that teaches from them.
+Scriptures so far: the Bhagavad Gita, the Isha, Katha and Kena Upanishads, Patanjali's Yoga Sutras
+and the Valmiki Ramayana. Every translation is by an Indian translator; see the table below.
 
 Answers are grounded in retrieved verses only; the product never invents scripture.
 Translations and explanations follow a public [translation policy](docs/translation_policy.md):
@@ -20,6 +22,9 @@ no caste or gender bias added to the text, and no verses softened or removed.
 - Phase 4, API: done ([docs/api.md](docs/api.md)).
 - Phase 5, web: question page, verse pages, topic pages (`/topics/`), answer feedback; checked at phone width.
 - Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app. Hosting not set up yet.
+- More scriptures: one dataset per scripture with the same record layout, cited as `[BG2.47]`,
+  `[KAU1.2.3]`, `[YS1.2]`, `[VR2.33.5]`. Translations the bias check flags are withheld for human review.
+- Training: a pipeline makes check-filtered training conversations and fine-tunes the guide (below).
 
 ## Build the dataset
 
@@ -39,6 +44,36 @@ verses where caste and gender bias usually enters.
 The build downloads a pinned revision of the source dataset, validates it, cleans it
 and writes `data/processed/gita_v1.jsonl` plus `manifest.json`. Running it twice gives
 byte-identical output (same `output_sha256`).
+
+## More scriptures
+
+```bash
+python scripts/download_scriptures.py    # sources into data/raw/
+python scripts/build_scriptures.py       # data/processed/<scripture>.jsonl
+```
+
+| Scripture | Translation | Verses |
+|---|---|---|
+| Isha, Katha, Kena Upanishads | Swami Paramananda (1919), public domain | 171 |
+| Yoga Sutras | Swami Vivekananda, *Raja-Yoga* (1896), public domain | 195 |
+| Valmiki Ramayana | Manmatha Nath Dutt (1891-94), public domain, via the [Itihasa](https://huggingface.co/datasets/rahular/itihasa) corpus; verse numbers matched to the Sanskrit of [DharmicData](https://github.com/bhavykhatri/DharmicData) | 14,731 |
+
+The Ramayana is searched only when a message names it, so its story verses don't crowd out
+teaching verses. Each record lists any edit made to a translator's words (footnotes removed,
+transcription errors fixed, and one 2010 vandalism of Vivekananda's 1.3 on Wikisource undone).
+
+## Train the guide
+
+The guide should know how to guide, not follow one more rule per situation. So:
+
+1. `python scripts/make_training_data.py knowledge`: examples of what each verse says and who says it.
+2. `python scripts/make_training_data.py conversations`: a simulated student (about 125 life situations,
+   8 personas) talks with the current guide. A reply is kept only if it passes every check and a judge
+   reading it against the guide's principles (`src/shloka/training/conversations.py`).
+3. `python scripts/train_lora.py`: a QLoRA adapter on Qwen3-4B-Instruct-2507, loss on the replies only.
+4. Run the site with `SHLOKA_ADAPTER=models/shloka-guide-lora SHLOKA_CHAT_EXAMPLE=0`; the checks stay on.
+
+`notebooks/colab_train.ipynb` runs all of it on a Colab GPU, with the teacher served by vLLM.
 
 ## Run the app
 
