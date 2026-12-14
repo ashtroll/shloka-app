@@ -103,3 +103,19 @@ def test_built_datasets_follow_the_shared_layout():
         first = json.loads(path.open(encoding="utf-8").readline())
         assert scripture_of(first["verse_id"]) is BY_KEY[path.stem]
         assert {"verse_id", "scripture", "ref", "chapter", "verse", "speaker", "sanskrit", "texts"} <= first.keys()
+
+
+def test_the_upanishads_in_general_means_all_of_them_and_one_named_means_that_one():
+    from shloka.scriptures import scriptures_named
+    assert {s.key for s in scriptures_named("What do the Upanishads say about the Self?")} == {
+        "isha_upanishad", "kena_upanishad", "katha_upanishad"}
+    assert [s.key for s in scriptures_named("In the Katha Upanishad, Yama teaches Nachiketa")] == ["katha_upanishad"]
+
+
+def test_verses_of_the_named_scripture_come_first_even_when_the_gita_scores_higher():
+    sutra = make_record(BY_KEY["yoga_sutras"], (1, 2), "Yoga is restraining the mind-stuff.", author="Swami Vivekananda",
+                        contributor_key="vivekananda", license_status="cleared", provenance={})
+    service = AnswerService(RECORDS + [sutra], fake_search([("BG2.47", 0.9)]),
+                            scripture_searches={"yoga_sutras": fake_search([("YS1.2", 0.6)])})
+    answer = service.answer("How do the Yoga Sutras say to calm the mind?")
+    assert [v["verse_id"] for v in answer["verses"]][:2] == ["YS1.2", "BG2.47"]

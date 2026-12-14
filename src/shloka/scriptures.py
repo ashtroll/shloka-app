@@ -85,7 +85,13 @@ def named_verses(message: str) -> list[str]:
     return list(dict.fromkeys(verse_id for _, verse_id in sorted(found)))  # in the order they were written
 
 
+_ANY_UPANISHAD = re.compile(r"\bupani[sṣ]h?ads?\b", re.I)
+
+
 def scriptures_named(message: str) -> list[Scripture]:
-    """Scriptures a message mentions by name ("what does the Ramayana say about loyalty?")."""
-    return [s for s in SCRIPTURES
-            if re.search(rf"\b(?:{'|'.join(s.names)})\b", message, re.I)]
+    """Scriptures a message mentions by name ("what does the Ramayana say about loyalty?").
+    "The Upanishads" without naming one means all of them."""
+    named = [s for s in SCRIPTURES if re.search(rf"\b(?:{'|'.join(s.names)})\b", message, re.I)]
+    if _ANY_UPANISHAD.search(message) and not any(s.key.endswith("_upanishad") for s in named):
+        named += [s for s in SCRIPTURES if s.key.endswith("_upanishad")]
+    return named

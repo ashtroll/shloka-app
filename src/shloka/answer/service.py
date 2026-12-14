@@ -100,11 +100,15 @@ class AnswerService:
     def _search(self, query: str, top_k: int) -> list[tuple[str, float]]:
         """The main search, plus the best verses of any separately searched scripture the query names."""
         hits = list(self._main_search(query, top_k))
+        named = []
         for scripture in scriptures_named(query):
             search = self._scripture_searches.get(scripture.key)
             if search is not None:
-                hits += [(v, s) for v, s in search(query, NAMED_SCRIPTURE_VERSES) if s >= self.settings.min_score]
-        return sorted(hits, key=lambda h: -h[1])
+                named += [(v, s) for v, s in search(query, NAMED_SCRIPTURE_VERSES) if s >= self.settings.min_score]
+        # The text the student asked about comes first; the main search adds what else fits.
+        named.sort(key=lambda h: -h[1])
+        seen = {v for v, _ in named}
+        return named + [h for h in hits if h[0] not in seen]
 
     @property
     def verse_ids(self) -> list[str]:
