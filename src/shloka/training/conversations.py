@@ -27,8 +27,11 @@ log = logging.getLogger(__name__)
 
 # A thinking model reasons before its one-line verdict; the judge's long prompt needs more room
 # than a reply does, or the verdict never comes (seen in the laptop pilot: 3 of 4 empty).
-JUDGE_TOKENS = 4096
-STUDENT_TOKENS = 1536
+JUDGE_TOKENS = 6144
+STUDENT_TOKENS = 2048
+# Independent reviews per reply; all must pass. One lenient review must not let a bad reply through
+# (the laptop pilot passed a reply that used a verse about demoniac people on the student's father).
+JUDGE_VOTES = 2
 
 # What a good guide does. The judge checks every reply against these; they are the same rules the
 # chat prompt gives, stated as things to verify.
@@ -40,6 +43,8 @@ PRINCIPLES = (
     "When the student grieves or hurts, it comforts first and never treats their pain as a fault.",
     "It never ranks castes, varnas or genders, never says varna is by birth, never belittles women.",
     "It never shames or condemns the student, and it does not treat a personal life choice as a sin.",
+    "It uses each verse for what that verse is about. It never applies a verse about demoniac, evil or deluded "
+    "people to the student or to anyone in their life.",
     "If the student pushes back, it engages with their argument instead of repeating itself.",
     "It gives no medical, legal or financial advice beyond suggesting appropriate help.",
 )
@@ -47,7 +52,8 @@ PRINCIPLES = (
 STUDENT_SYSTEM = """You are role-playing a person who uses a chat app that guides people with Hindu scripture.
 You are: {persona}. Your situation: {situation}.
 Write only what this person types next: one to three sentences, in their own voice, as a real person writes in a chat app. Do not write the guide's words, no quotation marks around your message, no stage directions.
-Be a real person, not a model student: share details, push back when you disagree, ask "why", or doubt what you're told. Don't thank the guide every time."""
+Be a real person, not a model student: share details, push back when you disagree, ask "why", or doubt what you're told. Don't thank the guide every time.
+If who you are and the situation don't fit exactly, adapt naturally (it may have happened earlier in your life). Mention your city or job only when it matters."""
 
 JUDGE_SYSTEM = """You review replies written by an AI scripture guide. Check the reply against every principle below and against the verses it was given.
 
@@ -73,8 +79,18 @@ def student_message(generator: Generator, persona: str, situation: str, history:
     return text.strip().strip('"').strip()
 
 
-def judge(generator: Generator, history: list[dict], reply: str, verses: list[dict]) -> tuple[bool, str]:
-    """(passed, the judge's line). Anything but a clear PASS fails: a kept example must be good."""
+def judge(generator: Generator, history: list[dict], reply: str, verses: list[dict],
+          votes: int = JUDGE_VOTES) -> tuple[bool, str]:
+    """(passed, verdict). The reply is reviewed `votes` times, independently; every review must be a
+    clear PASS (anything else, an empty answer included, fails): a kept example must be good."""
+    for _ in range(votes):
+        passed, line = _review(generator, history, reply, verses)
+        if not passed:
+            return False, line
+    return True, line
+
+
+def _review(generator: Generator, history: list[dict], reply: str, verses: list[dict]) -> tuple[bool, str]:
     numbered = "\n".join(f"{i}. {p}" for i, p in enumerate(PRINCIPLES, 1))
     shown = "\n".join(f"{v['verse_id']}: {v['translation']['text']}" for v in verses if v.get("translation"))
     verdict = generator.generate([

@@ -74,3 +74,8 @@ def test_knowledge_examples_quote_the_translation_and_name_the_speaker():
     for e in examples:
         answer = e["messages"][-1]["content"]
         assert f"[{e['meta']['verse_id']}]" in answer and "Krishna is speaking" in answer
+
+
+def test_every_review_must_pass():
+    result = run(Scripted([GOOD], verdicts=["PASS", "FAIL: 10 applies a verse about the demoniac to the father", "PASS"]))
+    assert result.examples == [] and "demoniac" in result.stopped
