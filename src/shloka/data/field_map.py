@@ -76,6 +76,7 @@ SOURCES: dict[str, dict[str, str]] = {
     "vivekananda": {"status": CLEARED, "note": "Swami Vivekananda, Raja-Yoga (1896): Yoga Sutras; public domain."},
     "dutt": {"status": CLEARED, "note": "Manmatha Nath Dutt, Valmiki Ramayana (1891-94) and Mahabharata (1895-1905); public domain, via the Itihasa corpus."},
     "sitarama": {"status": CLEARED, "note": "S. Sitarama Sastri, The Upanishads and Sri Sankara's Commentary (Madras, 1898-1906); public domain, transcribed from scans (data/transcriptions/)."},
+    "sharvananda": {"status": UNVERIFIED, "note": "Swami Sharvananda (1885-1970), Upanishad Series (Madras: Ramakrishna Math, 1921): Taittiriya. Public domain in the US (published before 1931); in India copyright runs to the end of 2030 (life + 60), see md/LEGAL.md. Transcribed from scans (data/transcriptions/)."},
     "sankar": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English/Hindi renderings have unknown translators."},
     "raman": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English rendering has an unknown translator."},
     "abhinav": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English rendering has an unknown translator."},

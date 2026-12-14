@@ -2,8 +2,8 @@
 
 Find verses from Hindu scripture that speak to a question about your life, with the
 Sanskrit text and credited translations, and talk it through with a guide that teaches from them.
-Scriptures so far: the Bhagavad Gita, the Isha, Katha and Kena Upanishads, Patanjali's Yoga Sutras
-and the Valmiki Ramayana. Every translation is by an Indian translator; see the table below.
+Scriptures so far: the Bhagavad Gita, the Isha, Katha, Kena, Mundaka, Prashna and Taittiriya Upanishads,
+Patanjali's Yoga Sutras, the Valmiki Ramayana and the Mahabharata. Every translation is by an Indian translator; see the table below.
 
 Answers are grounded in retrieved verses only; the product never invents scripture.
 Translations and explanations follow a public [translation policy](docs/translation_policy.md):
@@ -55,6 +55,8 @@ python scripts/build_scriptures.py       # data/processed/<scripture>.jsonl
 | Scripture | Translation | Verses |
 |---|---|---|
 | Isha, Katha, Kena Upanishads | Swami Paramananda (1919), public domain | 171 |
+| Mundaka, Prashna Upanishads | S. Sitarama Sastri (Madras, 1898-1928), public domain; transcribed from scans, each word checked against two or three editions | 131 |
+| Taittiriya Upanishad | Swami Sharvananda (Ramakrishna Math, Madras, 1921); transcribed from two scans. Cited by valli.anuvaka | 30 |
 | Yoga Sutras | Swami Vivekananda, *Raja-Yoga* (1896), public domain | 195 |
 | Valmiki Ramayana | Manmatha Nath Dutt (1891-94), public domain, via the [Itihasa](https://huggingface.co/datasets/rahular/itihasa) corpus; verse numbers matched to the Sanskrit of [DharmicData](https://github.com/bhavykhatri/DharmicData) | 14,731 |
 | Mahabharata | Manmatha Nath Dutt (1895-1905), public domain, via Itihasa; numbered by the Pune Critical Edition, with each verse's speaker (Bhishma, Vidura, Krishna...). The Gita chapters are left to the Gita itself | 55,210 |
