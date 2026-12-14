@@ -7,6 +7,7 @@ of the documents, so they are recomputed only when the text or the model changes
 
 import hashlib
 import json
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,21 @@ def best_per_verse(verse_ids: list[str], scores: np.ndarray, k: int) -> list[tup
     return list(best.items())
 
 
+_MODELS: dict[str, object] = {}
+_MODELS_LOCK = threading.Lock()
+
+
+def shared_model(model_name: str):
+    """One copy of each embedding model per process: every scripture's index uses the same one,
+    which matters on a small GPU that also holds the answer model."""
+    from sentence_transformers import SentenceTransformer  # heavy import, only when used
+
+    with _MODELS_LOCK:
+        if model_name not in _MODELS:
+            _MODELS[model_name] = SentenceTransformer(model_name)
+        return _MODELS[model_name]
+
+
 class SemanticIndex:
     def __init__(
         self,
@@ -41,11 +57,9 @@ class SemanticIndex:
         cache_dir: Path | None = None,
         query_prefix: str = "",
     ):
-        from sentence_transformers import SentenceTransformer  # heavy import, only when used
-
         self.verse_ids = [d.verse_id for d in documents]
         self.query_prefix = query_prefix
-        self._model = SentenceTransformer(model_name)
+        self._model = shared_model(model_name)
         cache = None
         if cache_dir is not None:
             cache = cache_dir / f"embeddings-{documents_fingerprint(documents, model_name)}.npy"
