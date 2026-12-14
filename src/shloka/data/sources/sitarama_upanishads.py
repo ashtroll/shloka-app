@@ -22,14 +22,16 @@ KEY = "sitarama"
 BOOKS = {
     "mundaka": ("mundaka_upanishad", ["UpanishadsAndSriSankarasCommentaryVol.1 (1906 reprint)",
                                       "in.ernet.dli.2015.283832 (1898)"]),
+    "prashna": ("prashna_upanishad", ["kathaandprasnaup029591mbp (1928 reprint)", "in.ernet.dli.2015.214720 (1928)",
+                                      "in.ernet.dli.2015.247598 (1923)"]),
 }
 
 
 def _provenance(scans: list[str]) -> dict:
-    return {"source": "The Upanishads and Sri Sankara's Commentary, vol. 1 (Madras: V.C. Seshacharri)",
+    return {"source": "The Upanishads and Sri Sankara's Commentary (Madras: V.C. Seshacharri)",
             "transcribed_from": [f"archive.org/details/{s.split(' ')[0]}" for s in scans],
-            "translator": AUTHOR, "year": "1898; reprinted 1906",
-            "license": "public domain (published in India 1898-1906)"}
+            "translator": AUTHOR, "year": "1898-1901; reprinted to 1928",
+            "license": "public domain (first published in India 1898-1901)"}
 
 
 def parse(folder: Path) -> list[dict]:

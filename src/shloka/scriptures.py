@@ -36,6 +36,8 @@ SCRIPTURES: tuple[Scripture, ...] = (
               (r"ka[tṭ]h?a\s+upani[sṣ]h?ad", r"ka[tṭ]h?opani[sṣ]h?ad"), teacher_words=("yama", "nachiketa")),
     Scripture("mundaka_upanishad", "MUU", "Mundaka Upanishad", ("mundaka", "khanda", "verse"),
               (r"mu[nṇ][dḍ]aka(?:\s+upani[sṣ]h?ad)?", r"mu[nṇ][dḍ]akopani[sṣ]h?ad"), teacher_words=("angiras",)),
+    Scripture("prashna_upanishad", "PRU", "Prashna Upanishad", ("question", "verse"),
+              (r"pra[sś]h?na\s+upani[sṣ]h?ad", r"pra[sś]h?nopani[sṣ]h?ad"), teacher_words=("pippalada",)),
     Scripture("yoga_sutras", "YS", "Yoga Sutras of Patanjali", ("pada", "sutra"),
               (r"yoga\s+s[uū]tras?", r"patanjali"), teacher_words=("patanjali",)),
     Scripture("valmiki_ramayana", "VR", "Valmiki Ramayana", ("kanda", "sarga", "shloka"),
