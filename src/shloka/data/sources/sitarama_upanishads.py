@@ -32,6 +32,10 @@ DVIVEDI = {"author": "Manilal N. Dvivedi", "key": "dvivedi",
 SHARVANANDA = {"author": "Swami Sharvananda", "key": "sharvananda",
                "source": "Upanishad Series (Madras: Ramakrishna Math)", "year": "1921",
                "license": "public domain in the US (published 1921); see md/LEGAL.md for India"}
+JHA = {"author": "Ganganatha Jha", "key": "jha",
+       "source": "The Chhandogya Upanishad, with Sri Sankara's Commentary (Madras: V.C. Seshacharri)",
+       "year": "1899 (vol. 3); 1923 reprint (vol. 4)",
+       "license": "public domain (published in India 1899-1923; translator died 1941)"}
 
 # transcription file -> (translator, scripture key, archive.org scans it was read from)
 BOOKS = {
@@ -47,6 +51,9 @@ BOOKS = {
     "sharvananda_taittiriya": (SHARVANANDA, "taittiriya_upanishad",
                                ["hsba_taittiriya-upanishad-translated-with-notes-by-swami-sharvananda (1921)",
                                 "taittiriya_upanishad (1921)"]),
+    "jha_chandogya": (JHA, "chandogya_upanishad",
+                      ["ChandogyaUpanishadWithShankaraBhashya-EnglishTranslationPart2 (Madras reprint)",
+                       "in.ernet.dli.2015.106212 (vol. 4)", "in.ernet.dli.2015.195978 (vol. 4, 1923)"]),
 }
 
 

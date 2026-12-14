@@ -78,6 +78,7 @@ SOURCES: dict[str, dict[str, str]] = {
     "sitarama": {"status": CLEARED, "note": "S. Sitarama Sastri, The Upanishads and Sri Sankara's Commentary (Madras, 1898-1906): Mundaka, Prashna, Aitareya; public domain, transcribed from scans (data/transcriptions/)."},
     "dvivedi": {"status": CLEARED, "note": "Manilal N. Dvivedi, The Mandukyopanishad with Gaudapada's Karikas (Bombay: Tookaram Tatya, 1894); public domain, transcribed from a scan (data/transcriptions/)."},
     "sharvananda": {"status": UNVERIFIED, "note": "Swami Sharvananda (1885-1970), Upanishad Series (Madras: Ramakrishna Math, 1921): Taittiriya. Public domain in the US (published before 1931); in India copyright runs to the end of 2030 (life + 60), see md/LEGAL.md. Transcribed from scans (data/transcriptions/)."},
+    "jha": {"status": CLEARED, "note": "Ganganatha Jha (1872-1941), The Chhandogya Upanishad with Sri Sankara's Commentary (Madras: V.C. Seshacharri, 1899-1923); public domain (translator died 1941, editions before 1931). Transcribed from scans (data/transcriptions/)."},
     "sankar": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English/Hindi renderings have unknown translators."},
     "raman": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English rendering has an unknown translator."},
     "abhinav": {"status": UNVERIFIED, "note": "Sanskrit text is classical; English rendering has an unknown translator."},
