@@ -39,8 +39,8 @@ def normalize_sanskrit(text: str) -> str:
     return text.replace("ं", "म्")  # anusvara and m-virama are spelling variants
 
 
-def _first_half(text: str) -> str:
-    return normalize_sanskrit(re.split(r"[।|]", text)[0])[:30]
+def _first_half(text: str, normalize=normalize_sanskrit) -> str:
+    return normalize(re.split(r"[।|]", text)[0])[:30]
 
 
 def load_numbered(folder: Path) -> list[tuple[tuple[int, int, int], str]]:
@@ -54,8 +54,11 @@ def load_numbered(folder: Path) -> list[tuple[tuple[int, int, int], str]]:
     return numbered
 
 
-def align(lines: list[str], numbered: list[tuple[tuple[int, int, int], str]]) -> list[tuple[int, tuple, float]]:
-    """[(line index, (kanda, sarga, shloka), similarity)] for the lines that match, in order."""
+def align(lines: list[str], numbered: list[tuple[tuple[int, int, int], str]], *, normalize=normalize_sanskrit,
+          end_after_misses: int | None = END_AFTER_MISSES, start: int = 0) -> list[tuple[int, tuple, float]]:
+    """[(line index, (kanda, sarga, shloka), similarity)] for the lines that match, in order.
+    numbered holds text already put through normalize. Lines before start are skipped;
+    end_after_misses unmatched lines in a row end the alignment (None: never)."""
     anchors: dict[str, int] = {}
     for i, (_, text) in enumerate(numbered):
         anchors.setdefault(text[:30], i)
@@ -70,10 +73,12 @@ def align(lines: list[str], numbered: list[tuple[tuple[int, int, int], str]]) ->
         return best
 
     for i, line in enumerate(lines):
-        if misses >= END_AFTER_MISSES:
+        if i < start:
+            continue
+        if end_after_misses is not None and misses >= end_after_misses:
             break
-        text = normalize_sanskrit(line)
-        anchor = anchors.get(_first_half(line))
+        text = normalize(line)
+        anchor = anchors.get(_first_half(line, normalize))
         # A repeated half-line ("thus spoke Rama") can anchor far away; trust a distant anchor
         # only after the alignment has lost its place.
         if anchor is not None and (position is None or misses >= 3 or abs(anchor - position) < 400):
@@ -96,7 +101,7 @@ def align(lines: list[str], numbered: list[tuple[tuple[int, int, int], str]]) ->
 
 
 # Transcription errors in the Itihasa copy of Dutt's text; each fix is listed on its record.
-FIXES = {"caste away": "cast away"}
+FIXES = {"caste away": "cast away", "The caste Shachi": "The chaste Shachi"}
 
 
 def _clean_english(line: str) -> tuple[str, list[str]]:

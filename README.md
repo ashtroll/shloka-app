@@ -23,7 +23,7 @@ no caste or gender bias added to the text, and no verses softened or removed.
 - Phase 5, web: question page, verse pages, topic pages (`/topics/`), answer feedback; checked at phone width.
 - Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app. Hosting not set up yet.
 - More scriptures: one dataset per scripture with the same record layout, cited as `[BG2.47]`,
-  `[KAU1.2.3]`, `[YS1.2]`, `[VR2.33.5]`. Translations the bias check flags are withheld for human review.
+  `[KAU1.2.3]`, `[YS1.2]`, `[VR2.33.5]`, `[MB12.110.10]`. Translations the bias check flags are withheld for human review.
 - Training: a pipeline makes check-filtered training conversations and fine-tunes the guide (below).
 
 ## Build the dataset
@@ -57,8 +57,9 @@ python scripts/build_scriptures.py       # data/processed/<scripture>.jsonl
 | Isha, Katha, Kena Upanishads | Swami Paramananda (1919), public domain | 171 |
 | Yoga Sutras | Swami Vivekananda, *Raja-Yoga* (1896), public domain | 195 |
 | Valmiki Ramayana | Manmatha Nath Dutt (1891-94), public domain, via the [Itihasa](https://huggingface.co/datasets/rahular/itihasa) corpus; verse numbers matched to the Sanskrit of [DharmicData](https://github.com/bhavykhatri/DharmicData) | 14,731 |
+| Mahabharata | Manmatha Nath Dutt (1895-1905), public domain, via Itihasa; numbered by the Pune Critical Edition, with each verse's speaker (Bhishma, Vidura, Krishna...). The Gita chapters are left to the Gita itself | 55,210 |
 
-The Ramayana is searched only when a message names it, so its story verses don't crowd out
+The Ramayana and the Mahabharata are searched only when a message names them, so their story verses don't crowd out
 teaching verses. Each record lists any edit made to a translator's words (footnotes removed,
 transcription errors fixed, and one 2010 vandalism of Vivekananda's 1.3 on Wikisource undone).
 

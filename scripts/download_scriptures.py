@@ -63,6 +63,11 @@ def main() -> int:
     for kanda in RAMAYANA_KANDAS:
         fetch(f"https://raw.githubusercontent.com/bhavykhatri/DharmicData/main/ValmikiRamayana/{kanda}.json",
               raw / "valmiki_ramayana" / f"{kanda}.json")
+    fetch("https://raw.githubusercontent.com/rahular/itihasa/gh-pages/res/mahabharata.json",
+          raw / "itihasa_original" / "mahabharata.json")
+    for book in range(1, 19):
+        fetch(f"https://raw.githubusercontent.com/bhavykhatri/DharmicData/main/Mahabharata/Critical%20Edition/MBh{book:02d}.json",
+              raw / "mahabharata_ce" / f"MBh{book:02d}.json")
     from huggingface_hub import hf_hub_download
     for split in ("train", "dev", "test"):
         for lang in ("en", "sn"):

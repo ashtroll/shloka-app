@@ -36,7 +36,9 @@ def _answer(record: dict, text: str, translator: str) -> str:
     verse_id = record["verse_id"]
     speaker = record.get("speaker") or ""
     if not verse_id.startswith("BG"):
-        opening = f"This verse is from the {scripture_of(verse_id).title}."
+        title = scripture_of(verse_id).title
+        opening = (f"This verse is from the {title}; {speaker} is speaking." if speaker
+                   else f"This verse is from the {title}.")
     elif speaker == "Krishna":
         opening = "In this verse of the Bhagavad Gita, Krishna is speaking."
     elif speaker:

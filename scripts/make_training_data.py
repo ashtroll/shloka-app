@@ -75,7 +75,7 @@ def conversations(args) -> int:
 
 
 def knowledge(args) -> int:
-    examples = knowledge_examples(load_library(), DISPLAY_PREFERENCE, {"valmiki_ramayana": args.ramayana},
+    examples = knowledge_examples(load_library(), DISPLAY_PREFERENCE, {"valmiki_ramayana": args.ramayana, "mahabharata": args.mahabharata},
                                   seed=args.seed)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "knowledge.jsonl"
@@ -96,6 +96,7 @@ def main() -> int:
     c.add_argument("--seed", type=int, default=0)
     k = sub.add_parser("knowledge")
     k.add_argument("--ramayana", type=int, default=1500, help="Ramayana verses to sample (it has ~14,700)")
+    k.add_argument("--mahabharata", type=int, default=2500, help="Mahabharata verses to sample (it has ~55,000)")
     k.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     return conversations(args) if args.command == "conversations" else knowledge(args)

@@ -103,7 +103,7 @@ def cited_ids(answer: str) -> list[str]:
 # may speak in its own voice without citing, but such a sentence must cite its verse.
 _SCRIPTURE_CLAIM = re.compile(
     r"\b(krishna|kṛṣṇa|the gita|bhagavad gita|the lord|scripture|this verse|the verse|the upanishads?|"
-    r"the ramayana|valmiki|patanjali|the yoga sutras?|yama)\b[^.?!]{0,80}?"
+    r"the ramayana|valmiki|patanjali|the yoga sutras?|yama|the mahabharata|bhishma|vidura)\b[^.?!]{0,80}?"
     r"\b(says?|said|teach(es|ing)?|tells?|warns?|describes?|explains?|asks?|points?|calls?|shows?|states?|means?|answer)\b",
     re.IGNORECASE)
 # "Krishna did not say violence is fine": rebutting a misreading needs no verse of its own.
@@ -118,7 +118,7 @@ _PRONOUN_CLAIM = re.compile(
     r"\bhe\b[^.?!]{0,40}?\b(says?|said|teach(es)?|taught|tells?|told|warns?|describes?|explains?|calls?|"
     r"shows?|states?|means?|promises?)\b",
     re.IGNORECASE)
-_KRISHNA = re.compile(r"\b(krishna|kṛṣṇa|the lord|rama|patanjali|yama)\b", re.IGNORECASE)
+_KRISHNA = re.compile(r"\b(krishna|kṛṣṇa|the lord|rama|patanjali|yama|bhishma|vidura)\b", re.IGNORECASE)
 _ONLY_KRISHNA = re.compile(r"\b(?:krishna|kṛṣṇa)\b", re.IGNORECASE)
 # "So, the Gita teaches..." right after a cited sentence sums up what was just cited.
 _CONCLUSION = re.compile(r"^(?:so|thus|this means|that means|in other words)\b", re.IGNORECASE)
@@ -129,7 +129,7 @@ _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
 _FIRST_PERSON = re.compile(r"^(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|my)\b", re.IGNORECASE)
 _SCRIPTURE_WORDS = re.compile(rf"\[{ID_PATTERN}\]|\b(?:krishna|kṛṣṇa|gita|lord|verse|scripture|arjuna|upanishads?|"
-                              r"ramayana|rama|sita|patanjali|sutras?|yama|nachiketa)\b", re.IGNORECASE)
+                              r"ramayana|rama|sita|patanjali|sutras?|yama|nachiketa|mahabharata|bhishma|vidura)\b", re.IGNORECASE)
 
 
 def _self_talk(answer: str, match: re.Match) -> bool:
@@ -196,9 +196,10 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
         speaker = (speakers or {}).get(verse_id)
         if speaker and speaker != "Krishna" and speaker.lower() not in lowered:
             problems.append(f"cites {verse_id} without saying it is spoken by {speaker}")
-    # Krishna speaks in the Gita, not in the Upanishads, the Yoga Sutras or the Ramayana.
+    # Krishna speaks in the Gita and in some Mahabharata verses (marked with him as speaker),
+    # not in the Upanishads, the Yoga Sutras or the Ramayana.
     for m in CITATION.finditer(answer):
-        if m.group(1).startswith("BG"):
+        if m.group(1).startswith("BG") or (speakers or {}).get(m.group(1)) == "Krishna":
             continue
         start = max(answer.rfind(c, 0, m.start()) for c in ".?!\n")
         if _ONLY_KRISHNA.search(answer[start + 1:m.start()]):

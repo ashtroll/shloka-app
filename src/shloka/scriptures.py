@@ -39,6 +39,9 @@ SCRIPTURES: tuple[Scripture, ...] = (
     Scripture("valmiki_ramayana", "VR", "Valmiki Ramayana", ("kanda", "sarga", "shloka"),
               (r"(?:valmiki\s+)?r[aā]m[aā]ya[nṇ]a?", r"valmiki"), searched_by_default=False,
               teacher_words=("rama", "sita", "valmiki", "hanuman", "lakshmana")),
+    Scripture("mahabharata", "MB", "Mahabharata", ("book", "chapter", "verse"),
+              (r"mah[aā]bh[aā]rata",), searched_by_default=False,
+              teacher_words=("bhishma", "vidura", "yudhishthira", "vyasa", "draupadi")),
 )
 
 BY_KEY = {s.key: s for s in SCRIPTURES}

@@ -30,6 +30,7 @@ def test_reference_reads_like_a_book_reference():
     ("In Ramayana 2.33.5 the people grieve", ["VR2.33.5"]),
     ("Yoga sutra 1.2 says yoga stills the mind; compare Gita 6.35", ["YS1.2", "BG6.35"]),
     ("Isha Upanishad 1 is my favourite", ["ISU1"]),
+    ("What does Bhishma say in Mahabharata 12.110.10?", ["MB12.110.10"]),
 ])
 def test_named_verses_across_scriptures(message, ids):
     assert named_verses(message) == ids
@@ -55,6 +56,33 @@ def test_krishna_is_not_credited_with_other_scriptures():
     assert any("attributes KAU1.2.3 to Krishna" in p for p in problems)
     assert check_grounding("The Katha Upanishad says the good and the pleasant both approach us [KAU1.2.3].",
                            provided) == []
+
+
+def test_krishna_may_be_credited_with_mahabharata_verses_he_speaks_and_others_must_name_their_speaker():
+    provided = {"MB5.39.57": ["That should not be done to others which is against the interest of one's self."],
+                "MB6.3.1": ["Some verse Krishna speaks."]}
+    speakers = {"MB5.39.57": "Vidura", "MB6.3.1": "Krishna"}
+    assert not any("attributes" in p for p in check_grounding("Krishna tells him to act [MB6.3.1].", provided, speakers))
+    problems = check_grounding("Krishna says do not harm others [MB5.39.57].", provided, speakers)
+    assert any("attributes MB5.39.57 to Krishna" in p for p in problems)
+    assert any("spoken by Vidura" in p for p in problems)
+    assert check_grounding("In the Mahabharata, Vidura says not to do to others what hurts you [MB5.39.57].",
+                           provided, speakers) == []
+
+
+@pytest.mark.parametrize("line, name", [
+    ("bhīṣma uvāca", "Bhishma"), ("śrībhagavān uvāca", "Krishna"), ("vāsudeva uvāca", "Krishna"),
+    ("draupady uvāca", "Draupadi"), ("gurur uvāca", "the teacher"), ("vaiśaṁpāyana uvāca", ""),
+    ("saṁjaya uvāca", ""), ("yudhiṣṭhira uvāca", "Yudhishthira"), ("cyavana uvāca", "Chyavana"),
+])
+def test_mahabharata_speakers_get_plain_names_and_narrators_none(line, name):
+    from shloka.data.sources.dutt_mahabharata import speaker_name
+    assert speaker_name(line) == name
+
+
+def test_mahabharata_matching_ignores_how_words_are_joined():
+    from shloka.data.sources.dutt_mahabharata import normalize
+    assert normalize("पार्थिवाश च महाभागा") == normalize("पार्थिवाश्च महाभागा।")
 
 
 # --- the service with more than one scripture ---

@@ -11,6 +11,8 @@ Downloads:
   data/raw/vivekananda_yoga_sutras/pada1-4.wiki  Wikisource (Complete Works vol. 1, Raja-Yoga)
   data/raw/itihasa/*.csv                       Hugging Face dataset rahular/itihasa
   data/raw/valmiki_ramayana/[1-7]_*.json       github.com/bhavykhatri/DharmicData/ValmikiRamayana
+  data/raw/itihasa_original/mahabharata.json   github.com/rahular/itihasa (gh-pages res/, book order)
+  data/raw/mahabharata_ce/MBh01-18.json        DharmicData Mahabharata/Critical Edition
 """
 
 import hashlib
@@ -20,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 
 from shloka import config
-from shloka.data.sources import dutt_ramayana, paramananda, vivekananda_yoga_sutras
+from shloka.data.sources import dutt_mahabharata, dutt_ramayana, paramananda, vivekananda_yoga_sutras
 
 
 def write(records: list[dict], path: Path) -> str:
@@ -33,7 +35,8 @@ def main() -> int:
     raw = config.RAW_DIR
     records = (paramananda.parse(raw / "paramananda_upanishads" / "pg3283.txt")
                + vivekananda_yoga_sutras.parse(raw / "vivekananda_yoga_sutras")
-               + dutt_ramayana.build(raw / "itihasa", raw / "valmiki_ramayana"))
+               + dutt_ramayana.build(raw / "itihasa", raw / "valmiki_ramayana")
+               + dutt_mahabharata.build(raw / "itihasa_original" / "mahabharata.json", raw / "mahabharata_ce"))
     ids = [r["verse_id"] for r in records]
     if len(ids) != len(set(ids)):
         raise SystemExit("duplicate verse ids")
