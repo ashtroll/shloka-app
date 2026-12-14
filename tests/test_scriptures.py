@@ -143,6 +143,9 @@ def test_the_upanishads_in_general_means_all_of_them_and_one_named_means_that_on
     assert named_verses("Prashna Upanishad 4.7, the birds and the tree") == ["PRU4.7"]
     assert named_verses("Taittiriya Upanishad 1.11: let thy mother be a god") == ["TAU1.11"]
     assert [s.key for s in scriptures_named("What does the Taittiriya say about bliss?")] == ["taittiriya_upanishad"]
+    assert named_verses("Aitareya Upanishad 3.1.3: wisdom is Brahman") == ["AIU3.1.3"]
+    assert named_verses("Mandukya Upanishad 7 on the Fourth") == ["MDU7"]
+    assert [s.key for s in scriptures_named("What does the Mandukya say about Om?")] == ["mandukya_upanishad"]
     assert [s.key for s in scriptures_named("In the Katha Upanishad, Yama teaches Nachiketa")] == ["katha_upanishad"]
 
 

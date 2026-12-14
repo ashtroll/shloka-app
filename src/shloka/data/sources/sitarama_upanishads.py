@@ -1,7 +1,9 @@
 """Upanishads transcribed from scans of Indian translations:
 
 - S. Sitarama Sastri, "The Upanishads and Sri Sankara's Commentary" (Madras: V.C. Seshacharri;
-  vol. 1 1898, reprinted 1906): Mundaka and Prashna. Public domain.
+  vol. 1 1898, reprinted 1906; vol. 5 1901): Mundaka, Prashna and Aitareya. Public domain.
+- Manilal N. Dvivedi, "The Mandukyopanishad with Gaudapada's Karikas and the Bhashya of Sankara"
+  (Bombay: Tookaram Tatya, for the Bombay Theosophical Publication Fund, 1894): Mandukya. Public domain.
 - Swami Sharvananda, Upanishad Series (Madras: Ramakrishna Math): Taittiriya (1921). Only his
   "English Rendering" of each section is used, not the word-for-word gloss or the comments.
 
@@ -24,6 +26,9 @@ SITARAMA = {"author": "S. Sitarama Sastri", "key": "sitarama",
             "source": "The Upanishads and Sri Sankara's Commentary (Madras: V.C. Seshacharri)",
             "year": "1898-1901; reprinted to 1928",
             "license": "public domain (first published in India 1898-1901)"}
+DVIVEDI = {"author": "Manilal N. Dvivedi", "key": "dvivedi",
+           "source": "The Mandukyopanishad with Gaudapada's Karikas and the Bhashya of Sankara (Bombay: Tookaram Tatya)",
+           "year": "1894", "license": "public domain (published in India 1894; translator died 1898)"}
 SHARVANANDA = {"author": "Swami Sharvananda", "key": "sharvananda",
                "source": "Upanishad Series (Madras: Ramakrishna Math)", "year": "1921",
                "license": "public domain in the US (published 1921); see md/LEGAL.md for India"}
@@ -36,6 +41,9 @@ BOOKS = {
     "sitarama_sastri_prashna": (SITARAMA, "prashna_upanishad",
                                 ["kathaandprasnaup029591mbp (1928 reprint)", "in.ernet.dli.2015.214720 (1928)",
                                  "in.ernet.dli.2015.247598 (1923)"]),
+    "sitarama_sastri_aitareya": (SITARAMA, "aitareya_upanishad",
+                                 ["in.ernet.dli.2015.47354 (1901)", "in.ernet.dli.2015.195519 (1901)"]),
+    "dvivedi_mandukya": (DVIVEDI, "mandukya_upanishad", ["mandukyopanisha00agoog (1894)"]),
     "sharvananda_taittiriya": (SHARVANANDA, "taittiriya_upanishad",
                                ["hsba_taittiriya-upanishad-translated-with-notes-by-swami-sharvananda (1921)",
                                 "taittiriya_upanishad (1921)"]),
