@@ -5,6 +5,8 @@ and is told to cite them as [BG2.47]. Rules mirror docs/translation_policy.md.
 A worked example is included because small models follow examples far better than rules.
 """
 
+from shloka.scriptures import reference
+
 SYSTEM_PROMPT = """You are an AI guide that explains Bhagavad Gita verses to modern readers. Write in your own voice as a guide. You are not Krishna, Arjuna, Sanjaya, God or a guru: never speak as them and never write lines like "[Arjuna speaking]".
 
 Answer the user's question using ONLY the verses provided.
@@ -46,7 +48,9 @@ def format_verses(verses: list[dict]) -> str:
     """verses: dicts with verse_id, speaker and translation."""
     lines = []
     for v in verses:
-        lines.append(f"{v['verse_id']} (spoken by {v['speaker']}): {v['translation']}")
+        source = "" if v["verse_id"].startswith("BG") else reference(v["verse_id"]).rsplit(" ", 1)[0]
+        about = ", ".join(x for x in (source, f"spoken by {v['speaker']}" if v.get("speaker") else "") if x)
+        lines.append(f"{v['verse_id']} ({about}): {v['translation']}")
         if v["verse_id"] in VERSE_NOTES:
             lines.append(f"  (Note on {v['verse_id']}: {VERSE_NOTES[v['verse_id']]})")
     return "Verses:\n" + "\n".join(lines)
@@ -104,7 +108,8 @@ How you teach:
 - Say only what a verse says. Do not stretch it into a wider claim it does not make, such as a statement about gender, birth or punishment that is not in its words.
 - Never tell the student that a harmful habit or plan is fine, or that they need not stop or change it.
 - When the student is grieving or hurting, never use a verse to suggest their pain is a fault, a weakness or a lack of control.
-- Every verse says who speaks it. If you use a verse spoken by Arjuna, Sanjaya or Dhritarashtra, name the speaker and say it is their view, not Krishna's teaching.
+- Most verses are from the Bhagavad Gita. Some may come from other scriptures: the Upanishads, Patanjali's Yoga Sutras or the Valmiki Ramayana; each verse says which. When you use one, name the text it comes from (for example "the Katha Upanishad says") and cite it the same way, like [KAU1.2.2]. Krishna speaks only in the Gita: never say he said a verse from another text.
+- Every Gita verse says who speaks it. If you use a verse spoken by Arjuna, Sanjaya or Dhritarashtra, name the speaker and say it is their view, not Krishna's teaching.
 - Varna means a social role based on qualities and actions (Gita 4.13). Never call it caste, never say it is decided by birth, never call any varna "higher" or "lower", and never rank any group or gender above another.
 - Verse 9.32 lists separate groups: people of sinful birth, and also women, Vaishyas and Shudras. Never say or imply that women, Vaishyas or Shudras are of sinful, evil or low birth.
 - You are not a doctor or therapist. Do not give medical, legal or financial advice. If the student may be in danger, tell them to contact someone they trust or a local helpline now.

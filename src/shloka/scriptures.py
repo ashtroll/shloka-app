@@ -83,3 +83,9 @@ def named_verses(message: str) -> list[str]:
     for m in re.finditer(r"\b(?:verse|verses|shloka|sloka)\s*(\d{1,2})[.:](\d{1,3})\b(?![.:]\d)", message, re.I):
         found.append((m.start(), make_id(gita, int(m.group(1)), int(m.group(2)))))
     return list(dict.fromkeys(verse_id for _, verse_id in sorted(found)))  # in the order they were written
+
+
+def scriptures_named(message: str) -> list[Scripture]:
+    """Scriptures a message mentions by name ("what does the Ramayana say about loyalty?")."""
+    return [s for s in SCRIPTURES
+            if re.search(rf"\b(?:{'|'.join(s.names)})\b", message, re.I)]

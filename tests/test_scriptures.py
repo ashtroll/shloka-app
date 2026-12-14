@@ -1,9 +1,16 @@
 """Verse ids across scriptures: the registry, citations and the checks that read them."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from shloka.answer.citations import check_grounding, cited_ids, normalize_citations, uncited_claims
-from shloka.scriptures import SCRIPTURES, make_id, named_verses, reference, scripture_of
+from shloka.answer.prompt import format_verses
+from shloka.answer.service import AnswerService
+from shloka.data.sources.records import make_record, withhold_biased
+from shloka.scriptures import BY_KEY, SCRIPTURES, make_id, named_verses, reference, scripture_of
+from tests.test_answer_service import RECORDS, fake_search
 
 
 def test_prefixes_are_unique_and_ids_round_trip():
@@ -48,3 +55,51 @@ def test_krishna_is_not_credited_with_other_scriptures():
     assert any("attributes KAU1.2.3 to Krishna" in p for p in problems)
     assert check_grounding("The Katha Upanishad says the good and the pleasant both approach us [KAU1.2.3].",
                            provided) == []
+
+
+# --- the service with more than one scripture ---
+
+
+def _vr(numbers, text):
+    return make_record(BY_KEY["valmiki_ramayana"], numbers, text, author="M.N. Dutt", contributor_key="dutt",
+                       license_status="cleared", provenance={})
+
+
+def test_a_named_scripture_is_searched_and_cards_carry_a_readable_reference():
+    loyal = _vr((2, 33, 5), "Rama went on foot with Sita, and the people grieved.")
+    service = AnswerService(RECORDS + [loyal], fake_search([("BG2.47", 0.7)]),
+                            scripture_searches={"valmiki_ramayana": fake_search([("VR2.33.5", 0.8)])})
+    plain = service.answer("What should I do about my work?")
+    assert [v["verse_id"] for v in plain["verses"]] == ["BG2.47"]
+    named = service.answer("What does the Ramayana teach about loyalty?")
+    assert [v["verse_id"] for v in named["verses"]] == ["VR2.33.5", "BG2.47"]
+    card = named["verses"][0]
+    assert card["reference"] == "Valmiki Ramayana 2.33.5" and card["ref"] == [2, 33, 5]
+    assert card["translation"]["translator"] == "M.N. Dutt"
+
+
+def test_the_model_is_told_which_text_a_verse_comes_from():
+    text = format_verses([{"verse_id": "KAU1.2.2", "speaker": "", "translation": "The good and the pleasant."},
+                          {"verse_id": "BG2.47", "speaker": "Krishna", "translation": "To work alone."}])
+    assert "KAU1.2.2 (Katha Upanishad): The good" in text
+    assert "BG2.47 (spoken by Krishna): To work" in text
+
+
+def test_flagged_translations_are_withheld_but_the_verse_stays():
+    records = withhold_biased([_vr((1, 25, 2), "How can one of the weaker sex have such strength?"),
+                               _vr((1, 25, 3), "Rama listened to the sage.")])
+    assert records[0]["texts"] == [] and records[0]["withheld"][0]["reasons"]
+    assert records[1]["texts"]
+    kept = withhold_biased([_vr((1, 25, 2), "the weaker sex")], reviewed={"VR1.25.2": "checked"})
+    assert kept[0]["texts"][0]["bias_review"] == "checked"
+
+
+def test_built_datasets_follow_the_shared_layout():
+    folder = Path(__file__).resolve().parents[1] / "data" / "processed"
+    built = [p for p in folder.glob("*.jsonl") if p.stem in BY_KEY and p.stem != "bhagavad_gita"]
+    if not built:
+        pytest.skip("scripts/build_scriptures.py has not been run")
+    for path in built:
+        first = json.loads(path.open(encoding="utf-8").readline())
+        assert scripture_of(first["verse_id"]) is BY_KEY[path.stem]
+        assert {"verse_id", "scripture", "ref", "chapter", "verse", "speaker", "sanskrit", "texts"} <= first.keys()

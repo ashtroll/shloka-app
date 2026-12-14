@@ -31,18 +31,26 @@ function el(tag, props = {}, ...children) {
 
 const DEVANAGARI_DIGITS = "०१२३४५६७८९";
 const toDevanagari = (s) => s.replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
-const label = (id) => id.replace(/^BG/, "Gita ");
+// Verse ids: a scripture prefix and its numbers (BG2.47, KAU1.2.3, VR2.33.5). Short names for links.
+const SHORT_NAMES = { BG: "Gita", ISU: "Isha Up.", KEU: "Kena Up.", KAU: "Katha Up.", YS: "Yoga Sutra", VR: "Ramayana" };
+const ID_SOURCE = `(?:${Object.keys(SHORT_NAMES).sort((a, b) => b.length - a.length).join("|")})\\d{1,3}(?:\\.\\d{1,3}){0,2}`;
+const label = (id) => {
+  const m = id.match(/^([A-Z]+)(.*)$/);
+  return m && SHORT_NAMES[m[1]] ? `${SHORT_NAMES[m[1]]} ${m[2]}` : id;
+};
+const numbersOf = (verse) => verse.reference ? verse.reference.split(" ").pop() : `${verse.chapter}.${verse.verse}`;
 
 // The source writes dandas as "|" / "||" and ends with "||२-४७||". For display we use
 // the proper danda characters and set the closing number as a gold ॥ २.४७ ॥ marker.
 function sanskritNode(verse) {
   const body = verse.sanskrit.replace(/\|\|[^|]*\|\|\s*$/, "").replace(/\|\|/g, "॥").replace(/\|/g, "।").trim();
-  const number = toDevanagari(`${verse.chapter}.${verse.verse}`);
+  const number = toDevanagari(numbersOf(verse));
   return el("p", { class: "sanskrit", lang: "sa" }, body + " ", el("span", { class: "marker", text: `॥ ${number} ॥` }));
 }
 
 function speakerNode(verse) {
-  const ref = `Bhagavad Gita ${verse.chapter}.${verse.verse}`;
+  const ref = verse.reference || `Bhagavad Gita ${verse.chapter}.${verse.verse}`;
+  if (!verse.speaker) return el("p", { class: "speaker", text: ref });
   if (verse.speaker === "Krishna") return el("p", { class: "speaker", text: `${ref}, spoken by Krishna` });
   return el("p", {
     class: "speaker other",
@@ -146,8 +154,8 @@ function replyTextNode(text) {
   const box = el("div", { class: "reply-text" });
   for (const para of text.split(/\n\s*\n/)) {
     const p = el("p");
-    for (const part of para.split(/(\[BG\d+\.\d+\])/)) {
-      const m = part.match(/^\[(BG\d+\.\d+)\]$/);
+    for (const part of para.split(new RegExp(`(\\[${ID_SOURCE}\\])`))) {
+      const m = part.match(new RegExp(`^\\[(${ID_SOURCE})\\]$`));
       p.append(m ? el("a", { href: `#/verse/${m[1]}`, class: "cite", "data-verse": m[1], text: label(m[1]) }) : document.createTextNode(part));
     }
     box.append(p);
@@ -375,7 +383,7 @@ dialog.addEventListener("close", () => {
 });
 
 function route() {
-  const match = location.hash.match(/^#\/verse\/(BG\d+\.\d+)$/);
+  const match = location.hash.match(new RegExp(`^#/verse/(${ID_SOURCE})$`));
   if (match) showVerse(match[1]);
 }
 window.addEventListener("hashchange", route);

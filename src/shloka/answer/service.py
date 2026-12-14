@@ -17,7 +17,7 @@ from shloka.answer.generator import Generator
 from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.condone import condoned_habits
-from shloka.scriptures import ID_PATTERN, named_verses
+from shloka.scriptures import ID_PATTERN, named_verses, reference, scripture_of, scriptures_named
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
 
@@ -29,7 +29,9 @@ NO_MATCH_MESSAGE = (
 )
 
 # Translation shown to users, in order of preference (DECISIONS.md D12: Adidevananda is cleanest).
-DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit", "telang")
+DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit", "telang", "paramananda", "vivekananda", "dutt")
+# Verses from a scripture the student names, added to what the main search finds.
+NAMED_SCRIPTURE_VERSES = 3
 
 ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
 
@@ -83,12 +85,25 @@ def drop_cut_off_ending(text: str) -> str:
 
 class AnswerService:
     def __init__(self, records: list[dict], search: ScoredSearch, generator: Generator | None = None,
-                 settings: AnswerSettings | None = None):
+                 settings: AnswerSettings | None = None,
+                 scripture_searches: dict[str, ScoredSearch] | None = None):
+        """search covers the scriptures searched by default; scripture_searches holds one search per
+        scripture that is searched only when a message names it (scriptures.Scripture.searched_by_default)."""
         self._records = {r["verse_id"]: r for r in records}
         self._order = [r["verse_id"] for r in records]
-        self._search = search
+        self._main_search = search
+        self._scripture_searches = scripture_searches or {}
         self._generator = generator
         self.settings = settings or AnswerSettings()
+
+    def _search(self, query: str, top_k: int) -> list[tuple[str, float]]:
+        """The main search, plus the best verses of any separately searched scripture the query names."""
+        hits = list(self._main_search(query, top_k))
+        for scripture in scriptures_named(query):
+            search = self._scripture_searches.get(scripture.key)
+            if search is not None:
+                hits += [(v, s) for v, s in search(query, NAMED_SCRIPTURE_VERSES) if s >= self.settings.min_score]
+        return sorted(hits, key=lambda h: -h[1])
 
     @property
     def verse_ids(self) -> list[str]:
@@ -120,6 +135,9 @@ class AnswerService:
         return {
             "verse_id": verse_id,
             "scripture": record["scripture"],
+            "scripture_title": scripture_of(verse_id).title if scripture_of(verse_id) else record["scripture"],
+            "reference": reference(verse_id),
+            "ref": record.get("ref", [record["chapter"], record["verse"]]),
             "chapter": record["chapter"],
             "verse": record["verse"],
             "speaker": record["speaker"],

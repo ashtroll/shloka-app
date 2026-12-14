@@ -28,7 +28,8 @@ from shloka.answer.service import AnswerService, AnswerSettings
 from shloka.api.app import create_app
 from shloka.api.feedback import FeedbackLog
 from shloka.api.ratelimit import RateLimiter
-from shloka.data.load import read_jsonl
+from shloka.data.library import load_library
+from shloka.scriptures import BY_KEY
 from shloka.search.factory import DEFAULT_SEARCH, build_scored_search
 
 
@@ -46,16 +47,23 @@ def build_generator(kind: str):
 
 def build_app():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
+    records = load_library()
+    search_name = os.environ.get("SHLOKA_SEARCH", DEFAULT_SEARCH)
+    by_default = [r for r in records if BY_KEY[r["scripture"]].searched_by_default]
+    on_request = {
+        key: build_scored_search([r for r in records if r["scripture"] == key], search_name)
+        for key in dict.fromkeys(r["scripture"] for r in records) if not BY_KEY[key].searched_by_default
+    }
     settings = AnswerSettings()
     if "SHLOKA_MIN_SCORE" in os.environ:
         settings = AnswerSettings(top_k=settings.top_k, min_score=float(os.environ["SHLOKA_MIN_SCORE"]),
                                   max_question_chars=settings.max_question_chars)
     service = AnswerService(
         records,
-        build_scored_search(records, os.environ.get("SHLOKA_SEARCH", DEFAULT_SEARCH)),
+        build_scored_search(by_default, search_name),
         build_generator(os.environ.get("SHLOKA_GENERATOR", "none")),
         settings,
+        scripture_searches=on_request,
     )
     origins = [o.strip() for o in os.environ.get("SHLOKA_CORS_ORIGINS", "").split(",") if o.strip()]
     web_dir = Path(os.environ.get("SHLOKA_WEB_DIR", config.PROJECT_ROOT / "web"))
