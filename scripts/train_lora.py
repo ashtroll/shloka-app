@@ -2,7 +2,7 @@
 conversations and scripture-knowledge examples from scripts/make_training_data.py.
 
     python scripts/train_lora.py                       # data/training/*.jsonl -> models/shloka-guide-lora
-    python scripts/train_lora.py --epochs 1 --max-steps 20   # a quick smoke test
+    python scripts/train_lora.py --max-steps 20 --min-conversations 1   # a quick smoke test
 
 Then run the site with it:
     SHLOKA_GENERATOR=local SHLOKA_MODEL=Qwen/Qwen3-4B-Instruct-2507 SHLOKA_ADAPTER=models/shloka-guide-lora \
@@ -15,11 +15,14 @@ The base model is Apache-2.0; the adapter stays self-hosted (project decision D2
 
 import argparse
 import json
+import os
 import random
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# never download and run extra GPU code from the Hugging Face Hub (as in answer/generator.py, D20)
+os.environ.setdefault("USE_HUB_KERNELS", "0")
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 
 
@@ -46,13 +49,16 @@ def main() -> int:
     parser.add_argument("--max-length", type=int, default=2048)
     parser.add_argument("--knowledge-ratio", type=float, default=0.5,
                         help="knowledge examples per conversation example, at most")
+    parser.add_argument("--min-conversations", type=int, default=50,
+                        help="refuse to train on fewer guide turns than this (use 1 for a smoke test)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
     conversations = load(args.data / "conversations.jsonl")
     knowledge = load(args.data / "knowledge.jsonl")
-    if not conversations:
-        print("no conversations yet: run scripts/make_training_data.py conversations first", file=sys.stderr)
+    if len(conversations) < max(1, args.min_conversations):
+        print(f"only {len(conversations)} guide turns, need {args.min_conversations}: "
+              "run scripts/make_training_data.py conversations first", file=sys.stderr)
         return 1
     rng = random.Random(args.seed)
     cap = int(len(conversations) * args.knowledge_ratio)
@@ -69,8 +75,9 @@ def main() -> int:
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     from trl import SFTConfig, SFTTrainer
 
-    bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-    dtype = torch.bfloat16 if bf16 else torch.float16
+    gpu = torch.cuda.is_available()
+    bf16 = gpu and torch.cuda.is_bf16_supported()
+    dtype = torch.bfloat16 if bf16 or not gpu else torch.float16
     tokenizer = AutoTokenizer.from_pretrained(args.base)
     model = AutoModelForCausalLM.from_pretrained(
         args.base, device_map="auto",
@@ -86,7 +93,7 @@ def main() -> int:
         output_dir=str(args.out), num_train_epochs=args.epochs, max_steps=args.max_steps,
         per_device_train_batch_size=1, gradient_accumulation_steps=16, learning_rate=args.lr,
         lr_scheduler_type="cosine", **warmup, logging_steps=5, eval_strategy="epoch",
-        save_strategy="epoch", save_total_limit=1, bf16=bf16, fp16=not bf16, gradient_checkpointing=True,
+        save_strategy="epoch", save_total_limit=1, bf16=bf16, fp16=gpu and not bf16, gradient_checkpointing=True,
         max_length=args.max_length, completion_only_loss=True, report_to="none", seed=args.seed,
     )
     trainer = SFTTrainer(model=model, args=config, processing_class=tokenizer, peft_config=lora,

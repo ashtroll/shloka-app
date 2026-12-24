@@ -1,8 +1,12 @@
 """Training data: conversations are kept only when every check and the judge pass."""
 
+import json
+
 from shloka.answer.prompt import CHAT_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT_WITH_EXAMPLE
 from shloka.answer.service import AnswerService
-from shloka.training.conversations import RecordingGenerator, make_conversation, plan, training_prompt
+from shloka.training.conversations import (
+    RecordingGenerator, Result, job_key, make_conversation, plan, run_jobs, training_prompt,
+)
 from shloka.training.knowledge import knowledge_examples
 from shloka.training.situations import PERSONAS, SITUATIONS
 from tests.test_answer_service import RECORDS, fake_search
@@ -79,3 +83,28 @@ def test_knowledge_examples_quote_the_translation_and_name_the_speaker():
 def test_every_review_must_pass():
     result = run(Scripted([GOOD], verdicts=["PASS", "FAIL: 10 applies a verse about the demoniac to the father", "PASS"]))
     assert result.examples == [] and "demoniac" in result.stopped
+
+
+def test_one_failed_conversation_does_not_lose_the_others(tmp_path):
+    jobs = plan(list(SITUATIONS), personas_per_situation=1)[:12]
+    out, log_path = tmp_path / "conversations.jsonl", tmp_path / "runs.jsonl"
+
+    def converse(job):
+        if job is jobs[0]:  # the first to finish: everything after it used to be thrown away
+            raise TimeoutError("timed out")
+        return Result(examples=[{"messages": [], "meta": {"job": job_key(job)}}])
+
+    assert run_jobs(jobs, converse, out, log_path, workers=4) == (11, 1)
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 11
+    logged = {json.loads(line)["job"] for line in log_path.read_text(encoding="utf-8").splitlines()}
+    assert logged == {job_key(j) for j in jobs[1:]}  # the failed one is not marked done, so a rerun retries it
+
+
+def test_the_model_server_timeout_can_be_raised(monkeypatch):
+    from shloka.answer.generator import generator_from_env
+    monkeypatch.setenv("SHLOKA_LLM_URL", "http://127.0.0.1:8001")
+    monkeypatch.setenv("SHLOKA_MODEL", "m")
+    monkeypatch.delenv("SHLOKA_LLM_TIMEOUT", raising=False)
+    assert generator_from_env("openai")._timeout == 300
+    monkeypatch.setenv("SHLOKA_LLM_TIMEOUT", "1800")
+    assert generator_from_env("openai")._timeout == 1800

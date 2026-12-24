@@ -118,5 +118,6 @@ def generator_from_env(kind: str):
                                           adapter=os.environ.get("SHLOKA_ADAPTER") or None)
     if kind == "openai":
         return OpenAICompatibleGenerator(os.environ["SHLOKA_LLM_URL"], os.environ["SHLOKA_MODEL"],
+                                         timeout=float(os.environ.get("SHLOKA_LLM_TIMEOUT", "300")),
                                          temperature=float(os.environ.get("SHLOKA_TEMPERATURE", "0")))
     raise ValueError(f"unknown SHLOKA_GENERATOR {kind!r}")

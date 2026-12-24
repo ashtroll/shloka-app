@@ -15,7 +15,9 @@ import logging
 import random
 import re
 import threading
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
 from shloka.answer.generator import Generator
@@ -190,4 +192,32 @@ def append_jsonl(path, rows: list[dict], lock: threading.Lock) -> None:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-Progress = Callable[[dict, Result], None]
+def job_key(job: dict) -> str:
+    return f"{job['situation'][1]}|{job['persona']}"
+
+
+def run_jobs(jobs: list[dict], converse: Callable[[dict], Result], out, log_path, workers: int = 1) -> tuple[int, int]:
+    """Run the conversations in parallel and save each one as it finishes. Returns (kept turns, failed jobs).
+
+    A conversation that raises (a model call timed out, the server refused it) costs only itself: it
+    is reported and left out of the run log, so running again retries it. Before this, one timeout
+    on Kaggle ended the loop and threw away the ~238 conversations that finished after it."""
+    lock, kept, failed, started = threading.Lock(), 0, 0, time.time()
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(converse, job): job for job in jobs}
+        for i, future in enumerate(as_completed(futures), 1):
+            job = futures[future]
+            label = f"[{i}/{len(jobs)}] {job['situation'][0]}"
+            try:
+                result = future.result()
+            except Exception as error:  # noqa: BLE001 - whatever went wrong, the other conversations go on
+                failed += 1
+                print(f"{label}: failed - {type(error).__name__}: {str(error)[:120]}  ({time.time() - started:.0f}s)", flush=True)
+                continue
+            append_jsonl(out, result.examples, lock)
+            append_jsonl(log_path, [{"job": job_key(job), "turns": job["turns"], "kept": len(result.examples),
+                                     "stopped": result.stopped}], lock)
+            kept += len(result.examples)
+            print(f"{label}: kept {len(result.examples)}/{job['turns']}"
+                  f"{' - ' + result.stopped[:90] if result.stopped else ''}  ({time.time() - started:.0f}s)", flush=True)
+    return kept, failed

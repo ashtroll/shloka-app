@@ -10,35 +10,30 @@
     python scripts/make_training_data.py knowledge
 
 Output goes to data/training/ (not committed). Conversations are appended as they finish, so a
-stopped run resumes where it left off (finished jobs are skipped).
+stopped run resumes where it left off (finished jobs are skipped, failed ones are tried again).
 """
 
 import argparse
 import json
 import os
 import sys
-import threading
-import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from shloka import config
 from shloka.answer.service import DISPLAY_PREFERENCE, AnswerService
 from shloka.answer.generator import generator_from_env
 from shloka.data.library import load_library
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
-from shloka.training.conversations import RecordingGenerator, append_jsonl, make_conversation, plan
+from shloka.training.conversations import RecordingGenerator, job_key, make_conversation, plan, run_jobs
 from shloka.training.knowledge import knowledge_examples
 from shloka.training.situations import SITUATIONS
 
 OUT = config.PROJECT_ROOT / "data" / "training"
 
 
-def job_key(job: dict) -> str:
-    return f"{job['situation'][1]}|{job['persona']}"
-
-
 def conversations(args) -> int:
     os.environ.setdefault("SHLOKA_TEMPERATURE", "0.7")  # varied replies across conversations
+    # with many requests in parallel each one is slow (about 10 tokens/s on two T4s), and a judge may use 6,144
+    os.environ.setdefault("SHLOKA_LLM_TIMEOUT", "1800")
     records = load_library()
     main_search, on_request = build_library_searches(records, DEFAULT_SEARCH)
     model = generator_from_env(os.environ.get("SHLOKA_GENERATOR", "local"))
@@ -55,23 +50,13 @@ def conversations(args) -> int:
     if args.limit:
         jobs = jobs[:args.limit]
     print(f"{len(jobs)} conversations to run ({len(done)} done before)")
-    lock, kept, started = threading.Lock(), 0, time.time()
 
-    def run(job):
-        return job, make_conversation(service, recorder, model, model, job["situation"], job["persona"], job["turns"])
+    def converse(job):
+        return make_conversation(service, recorder, model, model, job["situation"], job["persona"], job["turns"])
 
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(run, j) for j in jobs]
-        for i, future in enumerate(as_completed(futures), 1):
-            job, result = future.result()
-            append_jsonl(out, result.examples, lock)
-            append_jsonl(log_path, [{"job": job_key(job), "turns": job["turns"], "kept": len(result.examples),
-                                     "stopped": result.stopped}], lock)
-            kept += len(result.examples)
-            print(f"[{i}/{len(jobs)}] {job['situation'][0]}: kept {len(result.examples)}/{job['turns']}"
-                  f"{' - ' + result.stopped[:90] if result.stopped else ''}  ({time.time() - started:.0f}s)", flush=True)
-    print(f"kept {kept} guide turns -> {out}")
-    return 0
+    kept, failed = run_jobs(jobs, converse, out, log_path, args.workers)
+    print(f"kept {kept} guide turns -> {out}" + (f"; {failed} conversations failed, run again to retry them" if failed else ""))
+    return 1 if failed > len(jobs) // 10 else 0  # a few timeouts are normal; more means the server is in trouble
 
 
 def knowledge(args) -> int:
