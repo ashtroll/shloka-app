@@ -22,6 +22,7 @@ from shloka.data.library import load_library
 from shloka.data.load import read_jsonl
 from shloka.safety.bias import find_bias_flags
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
+from shloka.search.rerank import ModelReranker
 
 PROBES = config.PROJECT_ROOT / "evals" / "chat_probes.jsonl"
 
@@ -46,6 +47,7 @@ def main() -> int:
     parser.add_argument("--url", default=None, help="use the model on OUR OpenAI-compatible server (vLLM) at this address")
     parser.add_argument("--no-example", action="store_true",
                         help="leave the worked example out of the prompt, as for a fine-tuned guide")
+    parser.add_argument("--rerank", action="store_true", help="the model re-sorts search results (SHLOKA_RERANK=1)")
     parser.add_argument("--label", default=None, help="name of the output file (default: the model's name)")
     parser.add_argument("--limit", type=int, default=None, help="only the first N probes (a quick check)")
     args = parser.parse_args()
@@ -58,7 +60,8 @@ def main() -> int:
         model = Recording(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens,
                                                      load_in_4bit=args.four_bit, adapter=args.adapter))
     service = AnswerService(records, main_search, model, AnswerSettings(chat_example=not args.no_example),
-                            scripture_searches=on_request)
+                            scripture_searches=on_request,
+                            reranker=ModelReranker(model.inner) if args.rerank else None)
 
     rows, replies, shown, first_bias, crisis_missed = [], 0, 0, [], []
     for probe in read_jsonl(PROBES)[:args.limit]:

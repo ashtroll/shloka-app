@@ -20,6 +20,7 @@ from shloka.safety.condone import condoned_habits
 from shloka.scriptures import ID_PATTERN, named_verses, reference, scripture_of, scriptures_named
 from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
 from shloka.search.corpus import strip_verse_number
+from shloka.search.rerank import CANDIDATES
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit", "telang", "para
 NAMED_SCRIPTURE_VERSES = 3
 
 ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
+Reranker = Callable[[str, list[dict], int], list[str]]  # search.rerank.ModelReranker
 
 
 @dataclass
@@ -87,19 +89,33 @@ def drop_cut_off_ending(text: str) -> str:
 class AnswerService:
     def __init__(self, records: list[dict], search: ScoredSearch, generator: Generator | None = None,
                  settings: AnswerSettings | None = None,
-                 scripture_searches: dict[str, ScoredSearch] | None = None):
+                 scripture_searches: dict[str, ScoredSearch] | None = None, reranker: Reranker | None = None):
         """search covers the scriptures searched by default; scripture_searches holds one search per
-        scripture that is searched only when a message names it (scriptures.Scripture.searched_by_default)."""
+        scripture that is searched only when a message names it (scriptures.Scripture.searched_by_default).
+        reranker: optional second step that picks the most helpful verses from the main search's results."""
         self._records = {r["verse_id"]: r for r in records}
         self._order = [r["verse_id"] for r in records]
         self._main_search = search
         self._scripture_searches = scripture_searches or {}
+        self._reranker = reranker
         self._generator = generator
         self.settings = settings or AnswerSettings()
 
+    def _best_hits(self, query: str, top_k: int) -> list[tuple[str, float]]:
+        """The main search's top results, re-sorted by the reranker when there is one. Only verses that
+        clear the evidence gate are offered to it, so it can't bring back what the gate keeps out."""
+        if self._reranker is None:
+            return list(self._main_search(query, top_k))
+        hits = list(self._main_search(query, CANDIDATES))
+        scores = {v: s for v, s in hits if s >= self.settings.min_score}
+        candidates = self._context([self.verse_card(v) for v in scores])
+        if len(candidates) <= top_k:
+            return hits[:top_k]
+        return [(v, scores[v]) for v in self._reranker(query, candidates, top_k)]
+
     def _search(self, query: str, top_k: int) -> list[tuple[str, float]]:
         """The main search, plus the best verses of any separately searched scripture the query names."""
-        hits = list(self._main_search(query, top_k))
+        hits = self._best_hits(query, top_k)
         named = []
         for scripture in scriptures_named(query):
             search = self._scripture_searches.get(scripture.key)

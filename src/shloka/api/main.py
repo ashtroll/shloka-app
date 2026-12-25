@@ -9,6 +9,8 @@ Settings (environment variables):
   SHLOKA_MAX_NEW_TOKENS reply length limit for the local model (default 320, or 1536 for thinking models)
   SHLOKA_TEMPERATURE   0 = greedy (default); above 0 samples, for varied training conversations
   SHLOKA_ADAPTER       folder of a LoRA adapter from scripts/train_lora.py, applied to the local model
+  SHLOKA_RERANK        1 = the answer model re-sorts search results (about 2 s more on a laptop GPU; for models
+                       that answer directly, not thinking models)
   SHLOKA_CHAT_EXAMPLE  0 = leave the worked example out of the chat prompt (for a fine-tuned guide)
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
@@ -33,6 +35,7 @@ from shloka.api.feedback import FeedbackLog
 from shloka.api.ratelimit import RateLimiter
 from shloka.data.library import load_library
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
+from shloka.search.rerank import ModelReranker
 
 
 def build_app():
@@ -46,12 +49,15 @@ def build_app():
     if os.environ.get("SHLOKA_CHAT_EXAMPLE") == "0":
         settings = AnswerSettings(top_k=settings.top_k, min_score=settings.min_score,
                                   max_question_chars=settings.max_question_chars, chat_example=False)
+    generator = generator_from_env(os.environ.get("SHLOKA_GENERATOR", "none"))
+    rerank = generator is not None and os.environ.get("SHLOKA_RERANK") == "1"
     service = AnswerService(
         records,
         main_search,
-        generator_from_env(os.environ.get("SHLOKA_GENERATOR", "none")),
+        generator,
         settings,
         scripture_searches=on_request,
+        reranker=ModelReranker(generator) if rerank else None,
     )
     origins = [o.strip() for o in os.environ.get("SHLOKA_CORS_ORIGINS", "").split(",") if o.strip()]
     web_dir = Path(os.environ.get("SHLOKA_WEB_DIR", config.PROJECT_ROOT / "web"))
