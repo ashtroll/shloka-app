@@ -14,7 +14,7 @@ from shloka.data.repairs import repair_missing_qu
 _SPACES = re.compile(r"[ \t]+")
 # Source texts that only say a contributor has no text for this verse,
 # e.g. "Sri Jayatirtha did not comment on this sloka." These are kept but flagged.
-_PLACEHOLDER = re.compile(r"\b(did not comment|has not translated|did not translate)\b", re.IGNORECASE)
+_PLACEHOLDER = re.compile(r"\b(did not comment|has not translated|did not translate|no such translation|no translation)\b", re.IGNORECASE)
 _PLACEHOLDER_MAX_LENGTH = 400
 
 
@@ -138,6 +138,29 @@ def drop_merged_translations(records: list[dict]) -> list[str]:
             else:
                 keep.append(text)
         record["texts"] = keep
+    return dropped
+
+
+# The verse number a text opens with: "5.10 He who...", "।।5.10।। ...".
+_LEADING_VERSE = re.compile(r"[\s।|]*(\d{1,2})\s*\.\s*\d")
+
+
+def drop_misfiled_texts(records: list[dict]) -> list[str]:
+    """Remove texts filed under the wrong verse. Returns "verse:contributor:field" ids.
+
+    The source dataset put all of 5.10's translations and commentaries under 18.45. A translation that
+    opens with another chapter's number gives such a record away; every text in that record numbered for
+    another chapter is then dropped. A commentary alone doesn't count (one has a typo, "6.3" for 16.3)."""
+    def misfiled(record: dict, text: dict) -> bool:
+        match = _LEADING_VERSE.match(text["text"])
+        return match is not None and int(match.group(1)) != record["chapter"]
+
+    dropped = []
+    for record in records:
+        if any(t["kind"] == "translation" and misfiled(record, t) for t in record["texts"]):
+            dropped += [f"{record['verse_id']}:{t['contributor_key']}:{t['field_type']}"
+                        for t in record["texts"] if misfiled(record, t)]
+            record["texts"] = [t for t in record["texts"] if not misfiled(record, t)]
     return dropped
 
 

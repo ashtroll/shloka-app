@@ -2,11 +2,14 @@
 
 Run after build_dataset.py:
     python scripts/evaluate_search.py [--methods bm25 semantic-bge ...] [--details]
+    python scripts/evaluate_search.py --questions evals/ai_labelled_60.jsonl   (AI labels: good for comparing
+        methods, but they do not count toward the 80% gate)
 Hand labels in evals/judgments.jsonl (from label_search.py) replace a question's draft labels.
 """
 
 import argparse
 import sys
+from pathlib import Path
 
 from shloka import config
 from shloka.data.load import read_jsonl
@@ -19,9 +22,9 @@ DEFAULT_METHODS = ["bm25", "semantic-minilm", "semantic-bge", "hybrid:bm25+seman
 K = 5
 
 
-def load_questions() -> list[dict]:
+def load_questions(path: Path = EVAL_FILE) -> list[dict]:
     """Questions with human labels where available (label_status 'human'), else draft labels."""
-    questions = read_jsonl(EVAL_FILE)
+    questions = read_jsonl(path)
     if JUDGMENTS_FILE.exists():
         human: dict[str, dict[str, int]] = {}
         for j in read_jsonl(JUDGMENTS_FILE):
@@ -36,6 +39,7 @@ def load_questions() -> list[dict]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--methods", nargs="+", default=DEFAULT_METHODS)
+    parser.add_argument("--questions", type=Path, default=EVAL_FILE)
     parser.add_argument("--details", action="store_true", help="print top results per question")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -43,7 +47,7 @@ def main() -> int:
     records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
     methods = build_methods(records, args.methods)
 
-    questions = load_questions()
+    questions = load_questions(args.questions)
     answerable = [q for q in questions if q["answerable"]]
     human = sum(q["label_status"] == "human" for q in answerable)
     print(f"{len(answerable)} answerable questions ({human} human-labelled), "

@@ -38,6 +38,8 @@ def test_wording_is_not_changed():
 def test_placeholder_detected():
     assert is_placeholder("।।2.30।।Sri Jayatirtha did not comment on this sloka.")
     assert is_placeholder("13.1 Swami Gambhirananda has not translated this sloka.")
+    assert is_placeholder("10.30. No such translation is available for this sloka.")
+    assert is_placeholder("13.1 There is no such translation for this sloka.")
 
 
 def test_real_text_is_not_placeholder():

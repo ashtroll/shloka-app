@@ -15,3 +15,9 @@ Labels were drafted by reading each verse's translation, but `draft` labels are 
 Scores on `draft` labels are a progress signal; the Phase 2 gate needs `human` labels.
 
 A separate hidden test set (not in this repo) is used only for final checks, so we don't tune to it.
+
+`ai_labelled_60.jsonl`: the 20 answerable questions above plus 40 new ones, labelled by an AI agent that read
+every verse without seeing the draft labels or any search results (`label_status` is `ai`; `confidence` and
+`note` are its own). Use it to compare search methods (`evaluate_search.py --questions ...`). It has about 16
+graded verses per question, so prefer `strong_hit@5` and `ndcg@5` to `hit@5`. It never counts toward the gate.
+Seven verses had no text and 18.45 had the wrong text when it was labelled, so those eight have no grades.

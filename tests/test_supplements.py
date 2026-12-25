@@ -53,3 +53,23 @@ def test_translation_with_merged_sources_is_dropped():
     records = [{"verse_id": "BG8.27", "texts": [merged, single, gloss]}]
     assert drop_merged_translations(records) == ["BG8.27:adi"]
     assert records[0]["texts"] == [single, gloss]
+
+
+def test_texts_filed_under_the_wrong_verse_are_dropped():
+    from shloka.data.clean import drop_misfiled_texts
+
+    def text(kind, contributor, words):
+        return {"kind": kind, "contributor_key": contributor, "field_type": "et", "text": words}
+
+    unnumbered = text("translation", "prabhu", "By following his qualities of work...")
+    spanning = text("translation", "rams", "।।18.51 -- 18.53।। one text for three verses")
+    typo = text("commentary", "abhinav", "6.3 See Comment under 16.5")
+    records = [
+        {"verse_id": "BG18.45", "chapter": 18, "texts": [
+            text("translation", "adi", "5.10 He who acts without attachment"), unnumbered,
+            text("commentary", "sankar", "।।5.10।। ...")]},
+        {"verse_id": "BG18.52", "chapter": 18, "texts": [spanning]},
+        {"verse_id": "BG16.3", "chapter": 16, "texts": [typo]},
+    ]
+    assert drop_misfiled_texts(records) == ["BG18.45:adi:et", "BG18.45:sankar:et"]
+    assert [r["texts"] for r in records] == [[unnumbered], [spanning], [typo]]
