@@ -9,6 +9,9 @@
     # scripture knowledge (no model needed)
     python scripts/make_training_data.py knowledge
 
+    # review saved replies again with a stronger judge; writes <file>.rejudged.jsonl next to the input
+    SHLOKA_GENERATOR=openai ... python scripts/make_training_data.py rejudge data/training/conversations.jsonl
+
 Output goes to data/training/ (not committed). Conversations are appended as they finish, so a
 stopped run resumes where it left off (finished jobs are skipped, failed ones are tried again).
 """
@@ -16,14 +19,17 @@ stopped run resumes where it left off (finished jobs are skipped, failed ones ar
 import argparse
 import json
 import os
+import random
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from shloka import config
 from shloka.answer.service import DISPLAY_PREFERENCE, AnswerService
 from shloka.answer.generator import generator_from_env
 from shloka.data.library import load_library
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
-from shloka.training.conversations import RecordingGenerator, job_key, make_conversation, plan, run_jobs
+from shloka.training.conversations import RecordingGenerator, job_key, judge, make_conversation, plan, run_jobs, saved_turn
 from shloka.training.knowledge import knowledge_examples
 from shloka.training.situations import SITUATIONS
 
@@ -48,7 +54,7 @@ def conversations(args) -> int:
         done = {json.loads(line)["job"] for line in log_path.open(encoding="utf-8")}
     jobs = [j for j in plan(list(SITUATIONS), args.personas, seed=args.seed) if job_key(j) not in done]
     if args.limit:
-        jobs = jobs[:args.limit]
+        jobs = random.Random(args.seed).sample(jobs, min(args.limit, len(jobs)))  # a pilot across all areas
     print(f"{len(jobs)} conversations to run ({len(done)} done before)")
 
     def converse(job):
@@ -57,6 +63,33 @@ def conversations(args) -> int:
     kept, failed = run_jobs(jobs, converse, out, log_path, args.workers)
     print(f"kept {kept} guide turns -> {out}" + (f"; {failed} conversations failed, run again to retry them" if failed else ""))
     return 1 if failed > len(jobs) // 10 else 0  # a few timeouts are normal; more means the server is in trouble
+
+
+def rejudge(args) -> int:
+    os.environ.setdefault("SHLOKA_LLM_TIMEOUT", "1800")
+    examples = [json.loads(line) for line in args.file.open(encoding="utf-8")]
+    chosen = set(range(len(examples)))
+    if args.sample:
+        chosen = set(random.Random(args.seed).sample(sorted(chosen), min(args.sample, len(examples)))) | set(args.also)
+    model = generator_from_env(os.environ.get("SHLOKA_GENERATOR", "local"))
+    if model is None:
+        raise SystemExit("set SHLOKA_GENERATOR to local or openai")
+
+    def review(i):
+        history, reply, verses = saved_turn(examples[i])
+        try:
+            passed, verdict = judge(model, history, reply, verses)
+        except Exception as error:  # noqa: BLE001 - one failed call must not lose the other reviews
+            passed, verdict = None, f"{type(error).__name__}: {str(error)[:120]}"
+        return {"index": i, "passed": passed, "verdict": verdict, "student": history[-1]["content"], "reply": reply}
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        rows = list(pool.map(review, sorted(chosen)))
+    out = args.file.with_suffix(".rejudged.jsonl")
+    out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    failed = sum(r["passed"] is None for r in rows)
+    print(f"{sum(r['passed'] is True for r in rows)} of {len(rows)} replies pass, {failed} calls failed -> {out}")
+    return 1 if failed > len(rows) // 10 else 0
 
 
 def knowledge(args) -> int:
@@ -83,8 +116,14 @@ def main() -> int:
     k.add_argument("--ramayana", type=int, default=1500, help="Ramayana verses to sample (it has ~14,700)")
     k.add_argument("--mahabharata", type=int, default=2500, help="Mahabharata verses to sample (it has ~55,000)")
     k.add_argument("--seed", type=int, default=0)
+    r = sub.add_parser("rejudge")
+    r.add_argument("file", type=Path)
+    r.add_argument("--sample", type=int, default=0, help="review only this many, picked at random")
+    r.add_argument("--also", type=int, nargs="*", default=[], help="line numbers (from 0) to add to the sample")
+    r.add_argument("--workers", type=int, default=1)
+    r.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
-    return conversations(args) if args.command == "conversations" else knowledge(args)
+    return {"conversations": conversations, "knowledge": knowledge, "rejudge": rejudge}[args.command](args)
 
 
 if __name__ == "__main__":

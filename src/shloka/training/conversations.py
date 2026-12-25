@@ -132,6 +132,22 @@ def training_prompt(messages: list[dict]) -> list[dict]:
     return list(messages)
 
 
+def saved_turn(example: dict) -> tuple[list[dict], str, list[dict]]:
+    """(history, reply, verses) of a saved training example, as judge() takes them: to review saved
+    replies again with a stronger judge."""
+    *earlier, last, answer = example["messages"][1:]  # [0] is the system prompt
+    verses_text, _, said = last["content"].partition("\n\nStudent: ")
+    history = [{"role": "guide" if m["role"] == "assistant" else "user",
+                "content": m["content"].removeprefix("Student: ")} for m in earlier]
+    history.append({"role": "user", "content": said.split("\n\nNote: ")[0]})
+    verses = []
+    for line in verses_text.splitlines():
+        label, colon, text = line.partition("): ")
+        if colon and not line.startswith("  "):  # "BG2.47 (spoken by Krishna): To work alone..."
+            verses.append({"verse_id": label + ")", "translation": {"text": text}})
+    return history, answer["content"], verses
+
+
 @dataclass
 class Result:
     examples: list[dict] = field(default_factory=list)

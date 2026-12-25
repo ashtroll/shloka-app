@@ -16,7 +16,7 @@ import sys
 import time
 
 from shloka import config
-from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator
+from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator, OpenAICompatibleGenerator
 from shloka.answer.service import AnswerService, AnswerSettings
 from shloka.data.library import load_library
 from shloka.data.load import read_jsonl
@@ -43,6 +43,7 @@ def main() -> int:
     parser.add_argument("--4bit", dest="four_bit", action="store_true")
     parser.add_argument("--max-new-tokens", type=int, default=None, help="default 320, or 1536 for thinking models")
     parser.add_argument("--adapter", default=None, help="LoRA adapter folder from scripts/train_lora.py")
+    parser.add_argument("--url", default=None, help="use the model on OUR OpenAI-compatible server (vLLM) at this address")
     parser.add_argument("--no-example", action="store_true",
                         help="leave the worked example out of the prompt, as for a fine-tuned guide")
     parser.add_argument("--label", default=None, help="name of the output file (default: the model's name)")
@@ -51,8 +52,11 @@ def main() -> int:
 
     records = load_library()
     main_search, on_request = build_library_searches(records, DEFAULT_SEARCH)
-    model = Recording(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens, load_in_4bit=args.four_bit,
-                                                 adapter=args.adapter))
+    if args.url:
+        model = Recording(OpenAICompatibleGenerator(args.url, args.model, timeout=1800))
+    else:
+        model = Recording(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens,
+                                                     load_in_4bit=args.four_bit, adapter=args.adapter))
     service = AnswerService(records, main_search, model, AnswerSettings(chat_example=not args.no_example),
                             scripture_searches=on_request)
 

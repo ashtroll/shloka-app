@@ -2,10 +2,10 @@
 
 import json
 
-from shloka.answer.prompt import CHAT_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT_WITH_EXAMPLE
+from shloka.answer.prompt import CHAT_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT_WITH_EXAMPLE, build_chat_messages
 from shloka.answer.service import AnswerService
 from shloka.training.conversations import (
-    RecordingGenerator, Result, job_key, make_conversation, plan, run_jobs, training_prompt,
+    RecordingGenerator, Result, job_key, make_conversation, plan, run_jobs, saved_turn, training_prompt,
 )
 from shloka.training.knowledge import knowledge_examples
 from shloka.training.situations import PERSONAS, SITUATIONS
@@ -78,6 +78,20 @@ def test_knowledge_examples_quote_the_translation_and_name_the_speaker():
     for e in examples:
         answer = e["messages"][-1]["content"]
         assert f"[{e['meta']['verse_id']}]" in answer and "Krishna is speaking" in answer
+
+
+def test_a_saved_turn_can_be_judged_again():
+    verses = [{"verse_id": "BG2.47", "speaker": "Krishna", "translation": "To work alone: you have the right."},
+              {"verse_id": "BG9.32", "speaker": "Krishna", "translation": "By taking refuge in Me..."}]
+    history = [{"role": "user", "content": "I failed."}, {"role": "guide", "content": "That hurts."},
+               {"role": "user", "content": "Why try?\n\nReally."}]
+    example = {"messages": build_chat_messages(history, verses, "a note", with_example=False)
+               + [{"role": "assistant", "content": "Because."}]}
+    got_history, reply, got_verses = saved_turn(example)
+    assert got_history == history and reply == "Because."
+    assert [(v["verse_id"], v["translation"]["text"]) for v in got_verses] == [
+        ("BG2.47 (spoken by Krishna)", "To work alone: you have the right."),
+        ("BG9.32 (spoken by Krishna)", "By taking refuge in Me...")]
 
 
 def test_every_review_must_pass():
