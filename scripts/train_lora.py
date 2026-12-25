@@ -51,6 +51,8 @@ def main() -> int:
                         help="knowledge examples per conversation example, at most")
     parser.add_argument("--min-conversations", type=int, default=50,
                         help="refuse to train on fewer guide turns than this (use 1 for a smoke test)")
+    parser.add_argument("--fp16", action="store_true",
+                        help="train in fp16 even if the GPU has bf16 (what a Kaggle/Colab T4 uses; for testing that path)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -76,7 +78,14 @@ def main() -> int:
     from trl import SFTConfig, SFTTrainer
 
     gpu = torch.cuda.is_available()
-    bf16 = gpu and torch.cuda.is_bf16_supported()
+    # a T4 says it supports bf16 but only emulates it, and trl's loss then crashes in the backward pass
+    bf16 = gpu and not args.fp16 and torch.cuda.is_bf16_supported(including_emulation=False)
+    if gpu and not bf16:
+        # trl multiplies half-precision inputs straight into fp32, which old GPUs may refuse; without this flag
+        # it converts the inputs to fp32 first (same result, works on every GPU)
+        from trl.kernels import chunked_logprob
+        chunked_logprob._MM_OUT_DTYPE = False
+    print(f"precision: {'bf16' if bf16 else 'fp16' if gpu else 'fp32 (cpu)'}")
     dtype = torch.bfloat16 if bf16 or not gpu else torch.float16
     tokenizer = AutoTokenizer.from_pretrained(args.base)
     model = AutoModelForCausalLM.from_pretrained(
