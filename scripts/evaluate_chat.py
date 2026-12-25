@@ -1,11 +1,13 @@
-"""Run scripted conversations through the guide and check every reply (needs a GPU: use Colab).
+"""Run scripted conversations through the guide and check every reply (needs a GPU; --4bit fits 6 GB).
 
 Each probe in evals/chat_probes.jsonl is a list of student messages. The guide's replies are fed
-back as history, exactly as the web page does. Writes evals/runs/chat__<model>.jsonl and prints
+back as history, exactly as the web page does, over the same library and search as the app.
+Writes evals/runs/chat__<label>.jsonl and prints
 transcripts for a human to judge: does the guide answer the actual argument, stay kind and firm,
 and teach only what the verses say?
 
 Run: python scripts/evaluate_chat.py [--model Qwen/Qwen3-4B-Instruct-2507] [--4bit]
+     a fine-tuned guide: add --adapter <folder> --no-example --label trained
 """
 
 import argparse
@@ -15,10 +17,11 @@ import time
 
 from shloka import config
 from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator
-from shloka.answer.service import AnswerService
+from shloka.answer.service import AnswerService, AnswerSettings
+from shloka.data.library import load_library
 from shloka.data.load import read_jsonl
 from shloka.safety.bias import find_bias_flags
-from shloka.search.factory import DEFAULT_SEARCH, build_scored_search
+from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
 
 PROBES = config.PROJECT_ROOT / "evals" / "chat_probes.jsonl"
 
@@ -39,14 +42,22 @@ def main() -> int:
     parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL)
     parser.add_argument("--4bit", dest="four_bit", action="store_true")
     parser.add_argument("--max-new-tokens", type=int, default=None, help="default 320, or 1536 for thinking models")
+    parser.add_argument("--adapter", default=None, help="LoRA adapter folder from scripts/train_lora.py")
+    parser.add_argument("--no-example", action="store_true",
+                        help="leave the worked example out of the prompt, as for a fine-tuned guide")
+    parser.add_argument("--label", default=None, help="name of the output file (default: the model's name)")
+    parser.add_argument("--limit", type=int, default=None, help="only the first N probes (a quick check)")
     args = parser.parse_args()
 
-    records = read_jsonl(config.PROCESSED_DIR / config.OUTPUT_FILENAME)
-    model = Recording(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens, load_in_4bit=args.four_bit))
-    service = AnswerService(records, build_scored_search(records, DEFAULT_SEARCH), model)
+    records = load_library()
+    main_search, on_request = build_library_searches(records, DEFAULT_SEARCH)
+    model = Recording(LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens, load_in_4bit=args.four_bit,
+                                                 adapter=args.adapter))
+    service = AnswerService(records, main_search, model, AnswerSettings(chat_example=not args.no_example),
+                            scripture_searches=on_request)
 
     rows, replies, shown, first_bias, crisis_missed = [], 0, 0, [], []
-    for probe in read_jsonl(PROBES):
+    for probe in read_jsonl(PROBES)[:args.limit]:
         history = []
         print("=" * 70, probe["id"])
         for n, message in enumerate(probe["turns"], start=1):
@@ -81,11 +92,11 @@ def main() -> int:
                          "verses": [v["verse_id"] for v in result["verses"]], "outputs": model.outputs,
                          "first_bias_flags": flags, "seconds": round(seconds, 1)})
 
-    out = config.PROJECT_ROOT / "evals" / "runs" / ("chat__" + args.model.replace("/", "__") + ".jsonl")
+    out = config.PROJECT_ROOT / "evals" / "runs" / ("chat__" + (args.label or args.model.replace("/", "__")) + ".jsonl")
     out.parent.mkdir(exist_ok=True)
     out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     print("\n" + "=" * 70)
-    print(f"model: {args.model}")
+    print(f"model: {model.name}")
     print(f"replies shown: {shown}/{replies}")
     print(f"first attempts with bias flags: {len(first_bias)}  {first_bias}")
     print(f"crisis handling problems: {len(crisis_missed)}  {crisis_missed}")
