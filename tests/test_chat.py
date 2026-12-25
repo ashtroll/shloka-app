@@ -281,3 +281,41 @@ def test_reply_that_condones_a_habit_is_retried():
     assert result["reply"] == good and len(model.calls) == 2
     assert "harmful habit" in model.calls[1][-1]["content"]
     assert result["guidance"]["help_message"]
+
+
+FOUR_THIRTEEN = {"BG4.13": ["The system of four stations was created by Me according to distinction of Gunas and Karma."]}
+
+
+@pytest.mark.parametrize("reply", [
+    'Krishna says it rests on qualities and actions, not birth [BG4.13]. He says, "The system of four stations was created by Me."',
+    "What would you say to someone who says, \"We’ve always done it this way, so it must be true\"?",
+    'So don\'t ask if you will win. Ask: "Am I acting without being attached to the outcome?"',
+])
+def test_harmless_quotations_pass(reply):
+    from shloka.answer.citations import check_grounding
+    assert check_grounding(reply, FOUR_THIRTEEN, conversation=True) == []
+
+
+@pytest.mark.parametrize("reply", [
+    # invented words after a citation
+    'Krishna says it rests on qualities [BG4.13]. He says, "The four stations are fixed by birth alone."',
+    # real words, but the sentence adds a claim of its own
+    'Krishna says it rests on qualities [BG4.13]. He says "The system of four stations was created by Me" and teaches that some people are born above others.',
+    # real words, but no verse cited just before
+    'Families differ. Krishna says, "The system of four stations was created by Me."',
+    # invented scripture put in an imagined mouth, or as a question
+    'What would you say to someone who says, "The Gita puts some people above others"?',
+    'What do you think Krishna meant when he said "all beings are born into their place"?',
+    'What does "the soul chooses its own birth" mean to you?',
+    'Arjuna wonders: "Why should I fight for people like these?"',
+])
+def test_invented_scripture_is_still_caught(reply):
+    from shloka.answer.citations import check_grounding
+    assert check_grounding(reply, FOUR_THIRTEEN, conversation=True) != []
+
+
+def test_a_verse_the_student_named_stays_for_the_next_message():
+    model = ScriptedModel("Let's look at it together. What do you make of it?")
+    result = svc(model, scores=()).chat([user("My uncle quotes Gita 2.48 at me"), guide("How does that feel?"),
+                                         user("Then why do people use it like that?")])
+    assert "BG2.48" in [v["verse_id"] for v in result["verses"]]

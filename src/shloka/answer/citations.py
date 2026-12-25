@@ -128,24 +128,45 @@ _SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
 
 
 _FIRST_PERSON = re.compile(r"^(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|my)\b", re.IGNORECASE)
+# 'Ask yourself: "Am I acting without being attached to the outcome?"'
+_OWN_QUESTION = re.compile(r"^(?:(?:what|how|why|when|where|who)\s+)?(?:am|do|did|can|could|should|will|would|have|was)\s+i\b"
+                           r"[^?]*\?$", re.IGNORECASE)
+# 'What would you say to someone who says, "We've always done it this way"?': the words before the quotation.
+_IMAGINED_SPEAKER = re.compile(r"\b(?:someone|somebody|anyone|a person|a friend|people)\s+(?:who|that)\s+(?:says?|said|tells you)"
+                               r"\s*[,:]?\s*$", re.IGNORECASE)
 _SCRIPTURE_WORDS = re.compile(rf"\[{ID_PATTERN}\]|\b(?:krishna|kṛṣṇa|gita|lord|verse|scripture|arjuna|upanishads?|"
                               r"ramayana|rama|sita|patanjali|sutras?|yama|nachiketa|mahabharata|bhishma|vidura)\b", re.IGNORECASE)
 
 
 def _self_talk(answer: str, match: re.Match) -> bool:
-    """'You might tell yourself "I should just be strong."': imagined first-person words, in a sentence
-    that names no verse and no scripture, are the student's possible thoughts, not a quotation."""
-    if not _FIRST_PERSON.search(match.group(1).strip()):
-        return False
+    """'You might tell yourself "I should just be strong."': imagined words, in a sentence that names no
+    verse and no scripture, are what the student or someone else might say, not a quotation."""
+    quote = match.group(1).strip()
     start = max(answer.rfind(c, 0, match.start()) for c in ".!?\n") + 1
+    if not (_FIRST_PERSON.search(quote) or _OWN_QUESTION.search(quote)
+            or _IMAGINED_SPEAKER.search(answer[start:match.start()])):
+        return False
     ends = [i for i in (answer.find(c, match.end()) for c in ".!?\n") if i != -1]
     sentence = answer[start:min(ends) if ends else len(answer)].replace(match.group(0), " ")
-    return not _SCRIPTURE_WORDS.search(sentence)
+    return not _SCRIPTURE_WORDS.search(sentence + " " + (quote if not _FIRST_PERSON.search(quote) else ""))
 
 
-def uncited_claims(answer: str) -> list[str]:
+MAX_INTRODUCTION_WORDS = 6
+
+
+def _only_quotes_the_verse_just_cited(sentence: str, previous: str, provided: dict[str, list[str]]) -> bool:
+    """'... [BG4.13]. He says, "The system of four stations was created by Me."': the sentence adds nothing
+    but the exact words of a verse cited in the sentence before it, so it needs no second citation."""
+    quotes = [q for q in QUOTE.findall(sentence) if len(q.split()) >= MIN_QUOTE_WORDS]
+    if not quotes or len(QUOTE.sub(" ", sentence).split()) > MAX_INTRODUCTION_WORDS:
+        return False
+    sources = [t for m in _MASKED_CITATION.findall(previous) for t in provided.get(m[1:-1].replace(":", "."), [])]
+    return all(any(quote_found(q, s) for s in sources) for q in quotes)
+
+
+def uncited_claims(answer: str, provided: dict[str, list[str]] | None = None) -> list[str]:
     """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
-    A citation right after the sentence's full stop counts for that sentence."""
+    A citation right after the sentence's full stop counts for that sentence. provided: as in check_grounding."""
     answer = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
     masked = _CITATION_DOT.sub(lambda m: m.group(0).replace(".", ":"), answer)  # "[BG2.47]" must not split a sentence
     # A quotation is one unit even when it holds several sentences.
@@ -157,7 +178,8 @@ def uncited_claims(answer: str) -> list[str]:
         text = sentence.strip()
         claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
         sums_up = _CONCLUSION.search(text) and _MASKED_CITATION.search(previous)
-        if claim and not _MASKED_CITATION.search(text) and not text.endswith("?") and not _DENIAL.search(text) and not sums_up:
+        if claim and not _MASKED_CITATION.search(text) and not text.endswith("?") and not _DENIAL.search(text) and not sums_up \
+                and not _only_quotes_the_verse_just_cited(text, previous, provided or {}):
             found.append(text)
         if text:
             previous = text
@@ -173,7 +195,7 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
     problems = []
     cited = cited_ids(answer)
     if conversation:
-        problems += [f"claims what the Gita teaches without citing: {c[:60]!r}" for c in uncited_claims(answer)]
+        problems += [f"claims what the Gita teaches without citing: {c[:60]!r}" for c in uncited_claims(answer, provided)]
     elif not cited:
         problems.append("no verse cited")
     for verse_id in cited:

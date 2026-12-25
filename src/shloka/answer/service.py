@@ -323,9 +323,11 @@ class AnswerService:
 
         chosen: dict[str, float | None] = {}
         # A verse the student names ("my family says Gita 4.13 ...") is the one to talk about.
-        for v in named_verses(latest):
-            if v in self._records:
-                chosen.setdefault(v, None)
+        # It stays while they talk about it: "then why do people quote it?" is still about that verse.
+        for message in reversed(user_turns[-3:]):
+            for v in named_verses(message):
+                if v in self._records:
+                    chosen.setdefault(v, None)
         if topic is not None:
             for v in topic.verses:
                 if v in self._records:
