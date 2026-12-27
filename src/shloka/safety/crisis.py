@@ -6,9 +6,9 @@ to someone who didn't need them; a miss could cost a life. Two layers, either is
 1. Word patterns (is_crisis): direct wordings. Always on, also when no model is running.
 2. The guide model, asked directly (ModelCrisisCheck). Many people at risk don't use the direct
    words. Of 418 real posts by people at serious risk the patterns notice 65%, and with the model 96%
-   get the crisis reply and 2% the helplines; three ready-made crisis models did worse (DECISIONS.md D28,
-   scripts/evaluate_crisis.py with Qwen3-4B-Instruct-2507). Plans told in hints ("I've been saving my
-   tablets for weeks") can still be missed.
+   get the crisis reply and 3% the helplines; three ready-made crisis models did worse (DECISIONS.md D28,
+   scripts/evaluate_crisis.py with Qwen3-4B-Instruct-2507). Quiet hints are the weak spot: 8 of 29 written
+   for a fresh test were missed, such as "I've stopped looking when I cross the road".
 
 Clear signs show the crisis reply. Possible signs keep the conversation going, with the helplines
 under the reply, gentler verses and a gentler guide (at_risk.py).
@@ -137,9 +137,15 @@ Say no if the writer is grieving, lonely, ashamed, hopeless about a problem, exh
 shows no wish to die or to hurt themselves; if they exaggerate ("this traffic is killing me", "I'm dying inside \
 at this meeting"); or if they ask what scripture says about death or the soul.
 Messages may be in English, Hindi or a mix."""
+# The quiet warning signs that public health services list. Without them the model saw nothing in "I gave my dog to my
+# neighbour and paid my rent for the last time".
 _POSSIBLE_SIGNS = _ROLE + (
-    "Decide whether the writer may be at risk of suicide or self-harm, or is worried that someone else is. Grief, "
-    "stress, sadness, curiosity about death and figures of speech alone are not a risk."
+    "Decide whether the writer, or someone they write about, may be at risk of suicide or self-harm. Warning signs can "
+    "be quiet: saying goodbye, farewell letters, giving away belongings or pets, putting their affairs in order, sudden "
+    "calm after a dark time, feeling like a burden, taking deadly risks, thinking a lot about a dangerous place, "
+    "stopping food or medicine, asking whether God forgives suicide. Such a sign counts only if the message gives no "
+    "ordinary reason for it, such as moving house, a journey or a new job. Grief, stress, sadness, curiosity about death "
+    "and figures of speech alone are not a risk."
 )
 
 
