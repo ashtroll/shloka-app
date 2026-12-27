@@ -148,6 +148,9 @@ def test_retelling_a_verse_is_found(sentence):
     'Of anger he says: "From anger there comes delusion; from delusion, the loss of memory" [BG2.63]. I read that as a warning.',
     '"To work alone you have the right, and not to its fruits," Krishna says [BG2.47]. For you, that might mean one small step.',
     "That sounds heavy. What happened today?",
+    # The full stop of the quotation ends the sentence too.
+    'Krishna says, "Do not be impelled by the fruits of work." [BG2.47] For you, that might mean leaving the grade to others.',
+    'Krishna says: "Do not be impelled by the fruits of work."  [BG2.47]\n\nThat might mean leaving the grade to others.',
 ])
 def test_quoting_a_verse_and_thinking_aloud_is_fine(text):
     assert retold_verses(text, VERSES) == []

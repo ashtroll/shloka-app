@@ -164,11 +164,18 @@ def _only_quotes_the_verse_just_cited(sentence: str, previous: str, provided: di
     return all(any(quote_found(q, s) for s in sources) for q in quotes)
 
 
-def _masked_sentences(answer: str) -> list[str]:
+# '... the fruits." [BG2:47] For you, ...': the full stop inside the closing mark also ends the sentence around it.
+_FULL_STOP_IN_QUOTE = re.compile(r"([.?!])([\"”])((?:\s*\[[A-Z]{2,3}\d+(?::\d+)*\])*)(?=\s+[A-Z\"“]|\s*(?:\n|$))")
+
+
+def _masked_sentences(answer: str, quotation_ends_sentence: bool = False) -> list[str]:
     """The answer's sentences, with citations written [BG2:47]. A citation right after a sentence's full
-    stop belongs to that sentence, and a quotation is one unit even when it holds several sentences."""
+    stop belongs to that sentence, and a quotation is one unit even when it holds several sentences.
+    quotation_ends_sentence: a new sentence starts after a quotation that ends in a full stop."""
     answer = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
     masked = _CITATION_DOT.sub(lambda m: m.group(0).replace(".", ":"), answer)  # "[BG2.47]" must not split a sentence
+    if quotation_ends_sentence:
+        masked = _FULL_STOP_IN_QUOTE.sub(r"\2\3\1", masked)
     masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
     masked = re.sub(r"([.?!])\s*((?:\[[A-Z]{2,3}\d+(?::\d+)*\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
     return [s.strip() for s in _SENTENCE.findall(masked) if s.strip()]
@@ -221,7 +228,7 @@ def retold_verses(answer: str, provided: dict[str, list[str]]) -> list[str]:
     verse's own. What the guide makes of a verse belongs in a sentence that claims nothing about scripture."""
     found = []
     previous = ""
-    for text in _masked_sentences(answer):
+    for text in _masked_sentences(answer, quotation_ends_sentence=True):
         cited = _MASKED_CITATION.findall(text)
         claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
         if cited or (claim and not text.endswith("?") and not _DENIAL.search(text)):
