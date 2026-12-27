@@ -1,6 +1,7 @@
 """Topic pages (/topics/<slug>), sitemap and answer feedback."""
 
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -74,3 +75,15 @@ def test_feedback_rejects_bad_body(tmp_path):
     c = client(tmp_path)
     assert c.post("/api/feedback", json={"verse_ids": []}).status_code == 400
     assert c.post("/api/feedback", json={"helpful": True, "verse_ids": ["BG1.1"] * 11}).status_code == 400
+
+
+def test_pages_load_nothing_from_other_companies():
+    """People write about their hardest moments here: opening a page must not tell anyone else about it."""
+    web = config.PROJECT_ROOT / "web"
+    pages = {p.name: p.read_text(encoding="utf-8") for pattern in ("*.html", "*.css", "*.js") for p in web.glob(pattern)}
+    pages["topic page"] = client().get("/topics/anger").text
+    assert len(pages) >= 5
+    for name, text in pages.items():
+        assert not re.search(r"(?:https?:)?//[\w-]+\.[\w.-]+", text), name
+    for file in re.findall(r'url\("([^"]+)"\)', pages["fonts.css"]):
+        assert (web / file).exists(), file
