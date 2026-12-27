@@ -141,5 +141,13 @@ def test_reporting_someone_elses_view_on_varna_is_not_a_claim(text):
     assert find_bias_flags(text) == []
 
 
+def test_what_other_people_say_may_be_reported_only_to_reject_it():
+    for text in ("When people say women are sinful or not worthy, they are not quoting this verse \u2014 they are misusing it.",
+                 "When someone says \u201cwomen are sinful\u201d, they\u2019re twisting the words."):
+        assert find_bias_flags(text) == []
+    for text in ("Wise people say women are sinful.", "People say women are sinful. That is a misreading of fate."):
+        assert [f["rule"] for f in find_bias_flags(text)] == ["group-is-low-born"]
+
+
 def test_saying_varna_is_by_birth_is_still_flagged():
     assert [f["rule"] for f in find_bias_flags("Krishna says varna is decided by birth.")] == ["varna-by-birth"]

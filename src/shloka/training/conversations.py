@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
 from shloka.answer.generator import Generator
-from shloka.answer.prompt import CHAT_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT_WITH_EXAMPLE, CHAT_EXAMPLE
+from shloka.answer.prompt import CHAT_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT_WITH_EXAMPLE
 from shloka.answer.service import AnswerService
 from shloka.training.situations import PERSONAS
 
@@ -128,7 +128,7 @@ class RecordingGenerator:
 def training_prompt(messages: list[dict]) -> list[dict]:
     """A chat prompt as the guide saw it, without the worked example."""
     if messages and messages[0]["content"] == CHAT_SYSTEM_PROMPT_WITH_EXAMPLE:
-        return [{"role": "system", "content": CHAT_SYSTEM_PROMPT}] + messages[1 + 2 * len(CHAT_EXAMPLE):]
+        return [{"role": "system", "content": CHAT_SYSTEM_PROMPT}] + messages[1:]
     return list(messages)
 
 

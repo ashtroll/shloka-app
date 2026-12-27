@@ -61,6 +61,8 @@ def test_the_judge_can_reject_a_reply_that_passed_the_checks():
 def test_training_prompt_leaves_other_prompts_alone():
     messages = [{"role": "system", "content": "other"}, {"role": "user", "content": "hi"}]
     assert training_prompt(messages) == messages
+    asked = [{"role": "user", "content": "I failed."}]
+    assert training_prompt(build_chat_messages(asked, [])) == build_chat_messages(asked, [], with_example=False)
     assert CHAT_SYSTEM_PROMPT_WITH_EXAMPLE.startswith(CHAT_SYSTEM_PROMPT)
 
 

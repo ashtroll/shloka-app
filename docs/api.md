@@ -102,8 +102,8 @@ Response (`type: "reply"`):
 | field | meaning |
 |---|---|
 | `reply` | the guide's reply, or null when withheld, disabled or failed |
-| `reply_status` | `ok`, `withheld` (a check failed after one retry), `disabled` (no model), `error` |
-| `verses` | verse cards the guide was given this turn, each with `cited: true/false` |
+| `reply_status` | `ok`, `withheld` (no draft passed the checks), `disabled` (no model), `error` |
+| `verses` | verse cards the guide was given this turn, each with `cited: true/false`; empty when it would use none of the verses found |
 | `guidance` | as in `/api/ask`, when the student's recent messages show an intent the Gita warns against |
 | `support` | as in `/api/ask`: helplines to show under the reply, or null |
 | `checks_failed` | why a reply was withheld |
@@ -113,4 +113,5 @@ Clear signs of a crisis in the last student messages return the crisis response 
 
 Checks on every reply: the guide may speak in its own voice without citing, but any sentence about
 what Krishna or the Gita teaches must cite a verse it was given; quotes must match a translation;
-non-Krishna speakers must be named; bias rules apply. A rejected reply is retried once.
+non-Krishna speakers must be named; bias rules apply. A rejected reply is written
+again; if that fails too, it is shown without the failing sentences when most of it is left, and otherwise tried a third time.

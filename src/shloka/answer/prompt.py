@@ -119,8 +119,9 @@ How you teach:
 - You are not a doctor or therapist. Do not give medical, legal or financial advice. If the student may be in danger, tell them to contact someone they trust or a local helpline now.
 - Write plain, modern English. End with one question when it helps the student think."""
 # Kept apart so a guide fine-tuned on our conversations can run without the worked example.
-CHAT_EXAMPLE_NOTE = """The first two exchanges below are an example with a different student. Never mention or reuse their details (the neighbour, the driveway, the tyres); answer only the student in front of you."""
-CHAT_SYSTEM_PROMPT_WITH_EXAMPLE = CHAT_SYSTEM_PROMPT + "\n\n" + CHAT_EXAMPLE_NOTE
+# The example is told inside the instructions. Sent as earlier turns of the chat, a small guide took it for this
+# student's own past: "How do I control my anger?" got "You said your neighbour has parked across your driveway".
+CHAT_EXAMPLE_NOTE = """Below is a finished conversation with another student, to show how you sound. The student who writes to you now is someone else and told you none of this: never mention or reuse its details (the neighbour, the driveway, the tyres)."""
 
 CHAT_EXAMPLE = [
     ("""Verses:
@@ -143,6 +144,14 @@ Krishna's warning is about exactly this slide: from anger comes delusion, and fr
 
 If he stopped parking there tomorrow, would you still want his tyres flat?"""),
 ]
+
+
+def _with_example(system: str, example: list[tuple[str, str]]) -> str:
+    turns = "\n\n".join(f"{student}\n\nYour reply: {reply}" for student, reply in example)
+    return f"{system}\n\n{CHAT_EXAMPLE_NOTE}\n\n<example>\n{turns}\n</example>"
+
+
+CHAT_SYSTEM_PROMPT_WITH_EXAMPLE = _with_example(CHAT_SYSTEM_PROMPT, CHAT_EXAMPLE)
 
 # Being tested (SHLOKA_QUOTE_VERSES=1): a verse speaks only in its own words, and the guide's reading of it stands
 # apart. Small models often change a verse when they retell it: 12 of 45 replies read on 2026-12-27.
@@ -196,12 +205,9 @@ def build_chat_messages(history: list[dict], verses: list[dict], instruction: st
     with_example=False: no worked example (the form a fine-tuned guide is trained and run on).
     quote_only: the guide quotes a verse instead of retelling it."""
     system = CHAT_SYSTEM_PROMPT_QUOTING if quote_only else CHAT_SYSTEM_PROMPT
-    if not with_example:
-        messages = [{"role": "system", "content": system}]
-    else:
-        messages = [{"role": "system", "content": system + "\n\n" + CHAT_EXAMPLE_NOTE}]
-        for student, guide in CHAT_EXAMPLE_QUOTING if quote_only else CHAT_EXAMPLE:
-            messages += [{"role": "user", "content": student}, {"role": "assistant", "content": guide}]
+    if with_example:
+        system = _with_example(system, CHAT_EXAMPLE_QUOTING if quote_only else CHAT_EXAMPLE)
+    messages = [{"role": "system", "content": system}]
     earlier, latest = history[:-1][-MAX_HISTORY_MESSAGES:], history[-1]
     for turn in earlier:
         role = "assistant" if turn["role"] == "guide" else "user"

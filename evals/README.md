@@ -38,6 +38,9 @@ re-sorting the search results, and `--no-fit-check` from leaving out verses that
 guide that may only quote a verse, never retell it (`SHLOKA_QUOTE_VERSES=1`, off by default): a sentence that says in
 the guide's own words what Krishna teaches is sent back, and cut if it stays.
 
+`chat_near_example.jsonl`: 24 messages on anger and revenge. The worked example in the guide's instructions is about an angry
+neighbour, and until 27 December 2026 the guide told people who asked about anger that *they* had a blocked driveway.
+
 ## Marking replies by hand
 
 Automatic checks can't tell whether a reply is true to its verse. `scripts/make_marking_page.py` puts 20 replies from two

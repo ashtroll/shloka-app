@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from shloka.answer.citations import (
     check_grounding,
+    cite_quotations,
     leave_out,
     restore_addresses,
     retold_verses,
@@ -121,6 +122,16 @@ def test_a_rejected_reply_is_logged_without_its_words(caplog):
     assert "without citing" in caplog.text and "Ramesh" not in caplog.text
 
 
+def test_the_example_is_told_as_someone_elses_conversation():
+    # As earlier turns of the chat a small guide took it for this student's past.
+    for quote_only in (False, True):
+        messages = build_chat_messages([user("How do I control my anger?")], [], quote_only=quote_only)
+        assert [m["role"] for m in messages] == ["system", "user"]
+        assert "another student" in messages[0]["content"] and "tyres flat?" in messages[0]["content"]
+        assert "driveway" not in messages[1]["content"]
+    assert "driveway" not in build_chat_messages([user("Hello")], [], with_example=False)[0]["content"]
+
+
 def test_example_conversation_passes_its_own_checks():
     for _, reply in CHAT_EXAMPLE:
         assert uncited_claims(reply) == []
@@ -180,9 +191,13 @@ def test_a_guide_that_may_only_quote_is_told_so_and_asked_again():
 
 def test_sentences_that_retell_are_cut_with_what_leans_on_them():
     reply = ("Cravings are hard to carry.\n\nKrishna says craving is an enemy that grows [BG3.37]. That means it never "
-             "ends. Be kind to yourself tonight.\n\nWhat helps you wait?")
-    assert leave_out(reply, retold_verses(reply, VERSES)) == (
-        "Cravings are hard to carry.\n\nBe kind to yourself tonight.\n\nWhat helps you wait?")
+             "ends. {}\n\nWhat helps you wait?")
+    kept = "Be kind to yourself tonight, and tell one person you trust how strong the pull has become lately."
+    assert leave_out(reply.format(kept), retold_verses(reply.format(kept), VERSES)) == (
+        f"Cravings are hard to carry.\n\n{kept}\n\nWhat helps you wait?")
+    # What little is left of a paragraph answers something nobody can see any more: it goes too.
+    short = reply.format("Be kind to yourself tonight.")
+    assert leave_out(short, retold_verses(short, VERSES)) == "Cravings are hard to carry.\n\nWhat helps you wait?"
     quoting = 'He is angry. Krishna says, "From anger there comes delusion" [BG2.63]. That is a warning.'
     assert leave_out(quoting, retold_verses(quoting, VERSES)) == quoting
 
@@ -197,6 +212,54 @@ def test_a_reply_that_keeps_retelling_is_shown_without_those_sentences():
     result = svc(ScriptedModel("Krishna says the result is never yours [BG2.47]. What now?"), quote_only=True).chat(
         [user("I worry about my exam results")])
     assert (result["reply_status"], result["reply"]) == ("withheld", None)
+
+
+def test_a_stump_is_not_shown_the_guide_is_asked_a_third_time():
+    # The drafts of 2026-12-27 for "Why does anger make people act irrationally?", shortened.
+    invented = ("You said your neighbour has parked across your driveway for months. Anger comes from that repeated disruption, "
+                "not from something deeper or hidden. Nobody can think clearly while the car is still standing there every day. "
+                "What exactly do you feel when you're angry about his parking, and what would your driveway mean to you without it?")
+    good = "Anger narrows what a person can see. What was the last thing it made you say?"
+    model = ScriptedModel(invented, invented, good)
+    result = svc(model).chat([user("Why does anger make people act irrationally?")])
+    assert (result["reply_status"], result["reply"], len(model.calls)) == ("ok", good, 3)
+    result = svc(ScriptedModel(invented)).chat([user("Why does anger make people act irrationally?")])
+    assert (result["reply_status"], result["reply"]) == ("withheld", None)
+
+
+def test_a_repeated_reply_is_tried_again_without_the_verses_it_was_about():
+    said = "To work alone you have the right [BG2.47]. You can't choose the marks. You can choose this evening. What will you do?"
+    model = ScriptedModel(said, "Then let's leave the marks alone. Who is waiting for them?")
+    history = [user("I failed my exam and I can't stop thinking about it"), guide(said),
+               user("But my parents keep asking me about the marks every day")]
+    result = svc(model, scores=()).chat(history)
+    assert result["reply_status"] == "ok" and result["reply"].startswith("Then let's")
+    first, second = (call[-1]["content"] for call in model.calls)
+    assert "BG2.47 (" in first and "BG2.47 (" not in second and "repeats your previous reply" in second
+    # A verse the student asks about stays.
+    model = ScriptedModel(said, "Then let's look at its second half. What does it ask of you?")
+    svc(model, scores=()).chat(history[:-1] + [user("But what does Gita 2.47 want me to do about my parents?")])
+    assert "BG2.47 (" in model.calls[1][-1]["content"]
+
+
+def test_exact_words_of_a_verse_get_its_number():
+    said = 'I hear you.\n\nKrishna says: "Do not be impelled by the fruits of work."\n\nWhat would you do then?'
+    assert cite_quotations(said, VERSES) == said.replace('work."', 'work." [BG2.47]')
+    for unchanged in ('Krishna says, "Do not be impelled by the fruits of work" [BG2.47].',  # has its number
+                      'Krishna says, "Do not be afraid of the fruits of work."',              # not the verse's words
+                      'You wrote "I failed my exam again".'):
+        assert cite_quotations(unchanged, VERSES) == unchanged
+    in_two = {"BG2.62": ["From desire there comes anger always."], "BG2.63": ["From desire there comes anger always."]}
+    assert cite_quotations('"From desire there comes anger always."', in_two) == '"From desire there comes anger always."'
+    result = svc(ScriptedModel(said)).chat([user("I worry about my exam results")])
+    assert result["reply_status"] == "ok" and "[BG2.47]" in result["reply"]
+
+
+def test_a_verse_is_not_spoken_as_the_guides_own_words():
+    verse = "My limbs are weakened, my mouth gets parched, my body trembles and my hairs stand erect."
+    assert uncited_claims(verse, VERSES) == [verse]
+    assert uncited_claims(f"Arjuna says it plainly. {verse} [BG1.29]", VERSES) == []
+    assert uncited_claims("Your part is the work alone, and the fruits are not yours to hold.", VERSES) == []
 
 
 ON_THE_MIND = {
@@ -377,8 +440,13 @@ def test_imagined_self_talk_may_be_quoted_but_scripture_may_not():
     provided = {"BG2.47": ["To work alone you have the right, and not to its fruits."]}
     ok = 'Maybe you keep telling yourself "I should just be strong." That is a heavy load.'
     assert check_grounding(ok, provided, conversation=True) == []
-    bad = 'Krishna says "I am the light in every being" [BG2.47].'
-    assert any("quotation" in p for p in check_grounding(bad, provided, conversation=True))
+    for ok in ('Maybe the real question isn\'t "how to stop being lazy," but what would feel worth getting up for.',
+               "You could ask: *What did I need to heal? What would help me live with honesty now?*"):
+        assert check_grounding(ok, provided, conversation=True) == []
+    for bad in ('Krishna says "I am the light in every being" [BG2.47].',
+                'The Gita asks "how to stop being lazy and sad" [BG2.47].',
+                'The verse is "let go of every single thing you love".'):
+        assert any("quotation" in p for p in check_grounding(bad, provided, conversation=True))
 
 
 @pytest.mark.parametrize("message, ids", [

@@ -126,6 +126,23 @@ def restore_addresses(answer: str, provided: dict[str, list[str]]) -> str:
     return QUOTE.sub(repl, answer)
 
 
+def cite_quotations(answer: str, provided: dict[str, list[str]]) -> str:
+    """Add the verse id to a sentence that quotes a verse word for word and names no verse. Whose words they are
+    is a fact, not a guess; a quotation found in no verse, or in more than one, is left as it is."""
+    out, position = "", 0
+    for start, end, text in _sentence_spans(answer):
+        if _MASKED_CITATION.search(text):
+            continue
+        for m in QUOTE.finditer(answer, start, end):
+            if len(m.group(1).split()) < MIN_QUOTE_WORDS:
+                continue
+            sources = [v for v, texts in provided.items() if any(quote_found(m.group(1), t) for t in texts)]
+            if len(sources) == 1:
+                out += answer[position:m.end()] + f" [{sources[0]}]"
+                position = m.end()
+    return out + answer[position:]
+
+
 def cited_ids(answer: str) -> list[str]:
     return list(dict.fromkeys(CITATION.findall(answer)))
 
@@ -165,9 +182,10 @@ _TRAILING_CITATION = re.compile(r"([.?!])\s*((?:\[[A-Z]{2,3}\d+(?::\d+)*\]\s*)+)
 
 
 _FIRST_PERSON = re.compile(r"^(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|my)\b", re.IGNORECASE)
-# 'Ask yourself: "Am I acting without being attached to the outcome?"'
+# 'Ask yourself: "Am I acting without being attached to the outcome?"', also several such questions in a row, and
+# 'Maybe the question isn't "how to stop being lazy"'.
 _OWN_QUESTION = re.compile(r"^(?:(?:what|how|why|when|where|who)\s+)?(?:am|do|did|can|could|should|will|would|have|was)\s+i\b"
-                           r"[^?]*\?$", re.IGNORECASE)
+                           r".*\?$|^how\s+to(?:\s+[\w'\u2019-]+){1,8}[.,?]?$", re.IGNORECASE)
 # 'What would you say to someone who says, "We've always done it this way"?': the words before the quotation.
 _IMAGINED_SPEAKER = re.compile(r"\b(?:someone|somebody|anyone|a person|a friend|people)\s+(?:who|that)\s+(?:says?|said|tells you)"
                                r"\s*[,:]?\s*$", re.IGNORECASE)
@@ -229,13 +247,25 @@ def sentences(answer: str) -> list[str]:
     return _masked_sentences(answer, quotation_ends_sentence=True)
 
 
+VERSE_WORDS_IN_A_ROW = 8
+
+
+def _verses_in_own_voice(sentence: str, provided: dict[str, list[str]]) -> set[str]:
+    """The verses whose words a sentence uses, eight in a row, without quotation marks."""
+    words = _squash(QUOTE.sub(" ", sentence)).split()
+    runs = [" ".join(words[i:i + VERSE_WORDS_IN_A_ROW]) for i in range(len(words) - VERSE_WORDS_IN_A_ROW + 1)]
+    return {v for v, texts in provided.items() if any(run in _squash(t) for run in runs for t in texts)} if runs else set()
+
+
 def uncited_claims(answer: str, provided: dict[str, list[str]] | None = None) -> list[str]:
-    """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
-    provided: as in check_grounding."""
+    """Sentences that say what Krishna or the Gita teaches, or speak a verse's words as the guide's own
+    ("The bow Gandiva slips from my hand"), but carry no [BGx.y] citation. provided: as in check_grounding."""
     found = []
     previous = ""
     for text in _masked_sentences(answer):
-        claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
+        cited_before = {m[1:-1].replace(":", ".") for m in _MASKED_CITATION.findall(previous)}
+        claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text)) \
+            or _verses_in_own_voice(text, provided or {}) - cited_before
         sums_up = _CONCLUSION.search(text) and _MASKED_CITATION.search(previous)
         if claim and not _MASKED_CITATION.search(text) and not text.endswith("?") and not _DENIAL.search(text) and not sums_up \
                 and not _only_quotes_the_verse_just_cited(text, previous, provided or {}):
@@ -287,21 +317,31 @@ def retold_verses(answer: str, provided: dict[str, list[str]]) -> list[str]:
     return found
 
 
+_CUT = "\x00"
 # "That means...", "So it...": a sentence that leans on the one before it.
 _LEANS_ON_PREVIOUS = re.compile(r"^(?:and|but|so|yet|that|this|these|those|it|its|he|his|they|in other words|for example)\b", re.IGNORECASE)
 
 
+MIN_SHARE_LEFT = 0.5
+
+
 def leave_out(answer: str, unwanted: list[str]) -> str:
-    """The answer without these sentences, and without those after them that lean on them."""
+    """The answer without these sentences, without those after them that lean on them, and without a paragraph
+    that would lose more than half of its words: what is left of one answers something nobody can see any more."""
     unwanted = set(unwanted)
     kept, position, cut = "", 0, False
     for start, end, text in _sentence_spans(answer, quotation_ends_sentence=True):
         between = answer[position:start]
         cut = text in unwanted or (cut and "\n" not in between and _LEANS_ON_PREVIOUS.search(text) is not None)
-        kept += between + ("" if cut else answer[start:end])
+        # Cut words leave a mark, so that each paragraph can be weighed below.
+        kept += between + (_CUT * len(answer[start:end].split()) if cut else answer[start:end])
         position = end
-    paragraphs = [" ".join(p.split()) for p in re.split(r"\n\s*\n", kept + answer[position:])]
-    return "\n\n".join(p for p in paragraphs if re.search(r"\w", p))
+    paragraphs = []
+    for p in re.split(r"\n\s*\n", kept + answer[position:]):
+        lost, p = p.count(_CUT), " ".join(p.replace(_CUT, " ").split())
+        if re.search(r"\w", p) and len(p.split()) >= MIN_SHARE_LEFT * (len(p.split()) + lost):
+            paragraphs.append(p)
+    return "\n\n".join(paragraphs)
 
 
 def check_grounding(answer: str, provided: dict[str, list[str]],

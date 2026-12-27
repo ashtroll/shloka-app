@@ -22,6 +22,8 @@ _PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
     rf"\byour\s+(?:own\s+)?{_BODY}\b(?!\s+(?:and\s+mind\s+)?(?:is|are)\s+not)[^.?!;:\u2014]{{0,30}}?\b{_STATE}\b",
     r"\byour\s+heart\b[^.?!;:\u2014]{0,15}\b(racing|races|pounding|pounds)\b",
     r"\bthat\s+(trembling|shaking|burning)\b[^.?!]*\b(?:you|your|you're)\b",
+    r"\b(?:you're|you\s+are|you)\b[^.?!]{0,40}\b(tremors?|dry\s+mouth|parched)\b",
+    r"\b(shakes|trembles)\b[^.?!]{0,40}\bsame\s+as\s+you",
     r"\b(trembling)\b[^.?!]{0,40}\b(?:you're|you\s+are|you)\s+feel",
     r"\bi\s+hear\b[^.?!]{0,40}\b(trembling|shaking)\b",
 )]

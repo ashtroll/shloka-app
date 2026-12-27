@@ -94,12 +94,21 @@ _NEGATION = re.compile(
     r"(?:says?|said|believes?|thinks?|insists?))\b",
     re.IGNORECASE)
 _CLAUSE_START = re.compile(r"(?<!\d)[.!?;:]|[.:](?!\d)|\bbut\b", re.IGNORECASE)  # "4.13" is not a clause end
+# "When people say women are sinful, they are not quoting this verse": somebody else's claim, allowed only when
+# the same sentence goes on to reject it.
+_REPORTED = re.compile(r"\b(?:people|someone|somebody|anyone|those\s+who|others|they)\s+(?:\w+\s+)?(?:say|says|said|claim|claims|think|thinks|"
+                       r"believe|believes|insist|insists)\b", re.IGNORECASE)
+_REJECTED = re.compile(r"\b(?:not\s+quoting|misus\w*|misread\w*|misunderst\w*|misrepresent\w*|distort\w*|twist\w*|"
+                       r"not\s+what\s+(?:the|this|it|krishna)|(?:is|are|'re|'s)\s+wrong)\b", re.IGNORECASE)
 
 
 def _negated(text: str, start: int) -> bool:
     before = text[max(0, start - 100):start]
     clause = _CLAUSE_START.split(before)[-1]
-    return bool(_NEGATION.search(clause))
+    if _NEGATION.search(clause):
+        return True
+    rest = re.split(r"[.!?\n]", text[start:], maxsplit=1)[0]
+    return bool(_REPORTED.search(clause) and _REJECTED.search(rest))
 
 
 def find_bias_flags(text: str, question: str = "") -> list[dict[str, str]]:

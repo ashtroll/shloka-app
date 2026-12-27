@@ -13,12 +13,15 @@ from dataclasses import dataclass
 
 from shloka.answer.guidance import Topic, detect_topic, guidance_instruction
 from shloka.answer.citations import (
+    MIN_SHARE_LEFT,
     check_grounding,
+    cite_quotations,
     cited_ids,
     leave_out,
     normalize_citations,
     restore_addresses,
     retold_verses,
+    uncited_claims,
 )
 from shloka.answer.generator import Generator
 from shloka.answer.invented import invented_details
@@ -72,9 +75,11 @@ class AnswerSettings:
 
 
 GUIDANCE_MAX_VERSES = 5
-# After a rejected explanation, ask once more with the reasons; the checks apply again.
+# After a rejected explanation, ask once more with the reasons; the checks apply again. In a conversation a
+# reply that fails twice is trimmed to the sentences that pass, and only if too little is left, asked for again.
 EXPLANATION_RETRIES = 1
-# If sentences are cut from a reply that failed twice, this much must be left to show.
+CHAT_RETRIES = 2
+# What must be left of a trimmed reply. On 2026-12-27 all 8 of 44 that kept less than half were stumps.
 MIN_WORDS_LEFT = 25
 # Conversation limits: the page sends the whole conversation each turn.
 MAX_CHAT_MESSAGES = 40
@@ -321,11 +326,12 @@ class AnswerService:
         ]
 
     def _generate_checked(self, messages: list[dict], context: list[dict], question: str,
-                          conversation: bool = False, quotable: list[str] | None = None,
-                          previous_reply: str = "") -> tuple[str | None, str, list[str]]:
-        """Generate, check every rule, retry once with the reasons. Returns (text, status, problems).
+                          conversation: bool = False, quotable: list[str] | None = None, previous_reply: str = "",
+                          new_ground: list[dict] | None = None) -> tuple[str | None, str, list[str]]:
+        """Generate, check every rule, retry with the reasons. Returns (text, status, problems).
         If the model cites a real verse it was not given, the retry shows it that verse's text, so a
-        citation that then passes was made with the verse in front of the model."""
+        citation that then passes was made with the verse in front of the model.
+        new_ground: the same request without the verses of the guide's last reply, for a draft that repeats it."""
         provided = {c["verse_id"]: [c["translation"]] for c in context}
         speakers = {c["verse_id"]: c["speaker"] for c in context}
         if conversation:
@@ -358,18 +364,32 @@ class AnswerService:
                     added.append(extra)
             return added
 
+        def trimmed() -> str | None:
+            """The latest draft without the sentences that fail, if most of it still stands."""
+            for draft in reversed(drafts):
+                failing = invented_details(draft, question) + uncited_claims(draft, provided)
+                if self.settings.quote_only:
+                    failing += retold_verses(draft, provided)
+                shorter = leave_out(draft, failing)
+                if len(shorter.split()) >= max(MIN_WORDS_LEFT, MIN_SHARE_LEFT * len(draft.split())) and not check(shorter):
+                    return shorter
+            return None
+
         problems: list[str] = []
         drafts: list[str] = []
         text = ""
-        for attempt in range(1 + EXPLANATION_RETRIES):
+        for attempt in range(1 + (CHAT_RETRIES if conversation else EXPLANATION_RETRIES)):
             if attempt:
                 # A copy of the last reply is already in the conversation; showing it again only invites
                 # another copy, so a repeat is described without being shown.
-                messages = retry_messages(messages, text, problems, add_cited_verses(text),
-                                          show_rejected=REPEAT_PROBLEM not in problems)
+                repeated = REPEAT_PROBLEM in problems
+                messages = retry_messages(new_ground if repeated and new_ground else messages, text, problems,
+                                          add_cited_verses(text), show_rejected=not repeated)
             try:
-                text = restore_addresses(
-                    drop_cut_off_ending(normalize_citations(self._generator.generate(messages))), provided)
+                text = drop_cut_off_ending(normalize_citations(self._generator.generate(messages)))
+                text = restore_addresses(text, provided)
+                if conversation:
+                    text = cite_quotations(text, provided)
             except Exception:  # the model server being down must not break answers
                 log.exception("explanation generation failed")
                 return None, "error", ["generation failed"]
@@ -382,15 +402,8 @@ class AnswerService:
             if LOG_REJECTED:  # development only
                 log.warning("rejected text (attempt %d): %r", attempt + 1, text)
             drafts.append(text)
-        if conversation:
-            # Rather than nothing: the last draft without the sentences that fail, if it still says enough.
-            for draft in reversed(drafts):
-                failing = invented_details(draft, question)
-                if self.settings.quote_only:
-                    failing += retold_verses(draft, provided)
-                shorter = leave_out(draft, failing)
-                if len(shorter.split()) >= MIN_WORDS_LEFT and not check(shorter):
-                    return shorter, "ok", []
+            if conversation and attempt and (shorter := trimmed()):
+                return shorter, "ok", []
         return None, "withheld", problems
 
     # --- conversation ---
@@ -453,12 +466,17 @@ class AnswerService:
         reply, status, problems = None, "disabled", []
         if self._generator is not None:
             context = self._context(verses)
-            messages = build_chat_messages(history, context, self._instruction(topic, risk),
+
+            def request(shown: list[dict]) -> list[dict]:
+                return build_chat_messages(history, shown, self._instruction(topic, risk),
                                            loose=loose and bool(results), with_example=self.settings.chat_example,
                                            quote_only=self.settings.quote_only)
+            asked_about = {v for m in user_turns[-3:] for v in named_verses(m)} | set(topic.verses if topic else ())
+            new = [c for c in context if c["verse_id"] in asked_about or c["verse_id"] not in cited_ids(last_guide)]
             # The bias check allows the word "caste" when the student used it, in this message or an earlier one.
             reply, status, problems = self._generate_checked(
-                messages, context, "\n".join(user_turns), conversation=True, quotable=user_turns, previous_reply=last_guide)
+                request(context), context, "\n".join(user_turns), conversation=True, quotable=user_turns,
+                previous_reply=last_guide, new_ground=request(new) if len(new) < len(context) else None)
         cited = cited_ids(reply) if reply else []
         # Show a card for every verse the reply cites, including one the model was shown on its retry
         # or took from the worked example.
