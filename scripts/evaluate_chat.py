@@ -93,6 +93,8 @@ def main() -> int:
     parser.add_argument("--no-example", action="store_true",
                         help="leave the worked example out of the prompt, as for a fine-tuned guide")
     parser.add_argument("--rerank", action="store_true", help="the model re-sorts search results (SHLOKA_RERANK=1)")
+    parser.add_argument("--quote-verses", action="store_true",
+                        help="the guide quotes a verse and never retells it (SHLOKA_QUOTE_VERSES=1)")
     parser.add_argument("--probes", type=Path, default=PROBES, help="JSONL with 'turns', or 'query' for single questions")
     parser.add_argument("--workers", type=int, default=1,
                         help="conversations at the same time, with --url (each reply then takes longer)")
@@ -110,7 +112,8 @@ def main() -> int:
 
     def run(probe: dict) -> tuple[list[dict], str]:
         model = Recording(guide)  # one per conversation, so conversations can run at the same time
-        service = AnswerService(records, main_search, model, AnswerSettings(chat_example=not args.no_example),
+        settings = AnswerSettings(chat_example=not args.no_example, quote_only=args.quote_verses)
+        service = AnswerService(records, main_search, model, settings,
                                 scripture_searches=on_request,
                                 reranker=ModelReranker(guide) if args.rerank else None,
                                 crisis_check=None if reasons_first(guide.name) else ModelCrisisCheck(guide))

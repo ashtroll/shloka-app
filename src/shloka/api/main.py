@@ -12,6 +12,7 @@ Settings (environment variables):
   SHLOKA_RERANK        1 = the answer model re-sorts search results (about 2 s more on a laptop GPU; for models
                        that answer directly, not thinking models)
   SHLOKA_CHAT_EXAMPLE  0 = leave the worked example out of the chat prompt (for a fine-tuned guide)
+  SHLOKA_QUOTE_VERSES  1 = in a conversation the guide quotes a verse's own words and never retells it (being tested)
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
   SHLOKA_RATE_LIMIT    questions per minute per client (default: 20)
   SHLOKA_CORS_ORIGINS  comma-separated allowed origins (default: none; same-origin only)
@@ -50,6 +51,7 @@ def build_app():
     if os.environ.get("SHLOKA_CHAT_EXAMPLE") == "0":
         settings = AnswerSettings(top_k=settings.top_k, min_score=settings.min_score,
                                   max_question_chars=settings.max_question_chars, chat_example=False)
+    settings.quote_only = os.environ.get("SHLOKA_QUOTE_VERSES") == "1"
     generator = generator_from_env(os.environ.get("SHLOKA_GENERATOR", "none"))
     rerank = generator is not None and os.environ.get("SHLOKA_RERANK") == "1"
     crisis_check = None

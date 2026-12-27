@@ -3,9 +3,15 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from shloka.answer.citations import uncited_claims
-from shloka.answer.prompt import CHAT_EXAMPLE, FOLLOW_UP_NOTE, build_chat_messages
-from shloka.answer.service import AnswerService
+from shloka.answer.citations import check_grounding, retold_verses, uncited_claims
+from shloka.answer.prompt import (
+    CHAT_EXAMPLE,
+    CHAT_EXAMPLE_QUOTING,
+    CHAT_EXAMPLE_VERSES,
+    FOLLOW_UP_NOTE,
+    build_chat_messages,
+)
+from shloka.answer.service import AnswerService, AnswerSettings
 from shloka.api.app import create_app
 from shloka.api.ratelimit import RateLimiter
 from tests.test_answer_service import RECORDS, fake_search
@@ -23,8 +29,8 @@ class ScriptedModel:
         return self.replies[min(len(self.calls), len(self.replies)) - 1]
 
 
-def svc(model=None, scores=(("BG2.47", 0.8),)):
-    return AnswerService(RECORDS, fake_search(list(scores)), model)
+def svc(model=None, scores=(("BG2.47", 0.8),), **settings):
+    return AnswerService(RECORDS, fake_search(list(scores)), model, AnswerSettings(**settings))
 
 
 def user(text):
@@ -112,6 +118,55 @@ def test_a_rejected_reply_is_logged_without_its_words(caplog):
 def test_example_conversation_passes_its_own_checks():
     for _, reply in CHAT_EXAMPLE:
         assert uncited_claims(reply) == []
+
+
+# --- the guide may only quote (SHLOKA_QUOTE_VERSES=1) ---
+
+VERSES = {
+    **{v["verse_id"]: [v["translation"]] for v in CHAT_EXAMPLE_VERSES},
+    "BG1.29": ["My limbs are weakened, my mouth gets parched, my body trembles and my hairs stand erect."],
+    "BG3.37": ["It is desire, it is wrath, born of the Guna of Rajas; it is a great devourer, an impeller to sin."],
+}
+
+
+@pytest.mark.parametrize("sentence", [
+    # Written by our guides and passed by every other check (audit of 2026-12-27).
+    "Krishna says the one who acts with discrimination, anger, or harm is lost [BG2.63].",
+    "I hear how heavy this feels\u2014your body trembling, your mouth parched, your limbs weakened [BG1.29].",
+    'But Krishna says cheating becomes "a great devourer, an impeller to sin" [BG3.37].',
+    # True words of one verse under the name of another, and a claim added after the quotation.
+    'Krishna tells Arjuna, "From anger there comes delusion" [BG2.47].',
+    'Krishna says, "To work alone you have the right" [BG2.47], so it is wrong to want anything back from others.',
+    "So the Gita teaches that results never matter.",
+])
+def test_retelling_a_verse_is_found(sentence):
+    assert len(retold_verses(sentence, VERSES)) == 1
+
+
+@pytest.mark.parametrize("text", [
+    'Krishna tells Arjuna, "To work alone you have the right, and not to its fruits" [BG2.47].',
+    'Of anger he says: "From anger there comes delusion; from delusion, the loss of memory" [BG2.63]. I read that as a warning.',
+    '"To work alone you have the right, and not to its fruits," Krishna says [BG2.47]. For you, that might mean one small step.',
+    "That sounds heavy. What happened today?",
+])
+def test_quoting_a_verse_and_thinking_aloud_is_fine(text):
+    assert retold_verses(text, VERSES) == []
+
+
+def test_quoting_example_passes_every_check():
+    for student, reply in CHAT_EXAMPLE_QUOTING:
+        assert check_grounding(reply, VERSES, conversation=True, quote_only=True) == []
+
+
+def test_a_guide_that_may_only_quote_is_told_so_and_asked_again():
+    retelling = "Krishna says your part is the work, never the result [BG2.47]. What is the next step?"
+    assert svc(ScriptedModel(retelling)).chat([user("I worry about my exam results")])["reply"] == retelling
+
+    model = ScriptedModel(retelling, "Your part is what you do today. What is the next step?")
+    result = svc(model, quote_only=True).chat([user("I worry about my exam results")])
+    assert result["reply_status"] == "ok" and result["reply"].startswith("Your part")
+    assert "copy the verse's own words" in model.calls[0][0]["content"]
+    assert "retells a verse instead of quoting it" in model.calls[1][-1]["content"]
 
 
 def test_he_after_krishna_is_a_claim_that_needs_a_citation():

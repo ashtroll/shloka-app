@@ -142,6 +142,35 @@ Krishna's warning is about exactly this slide: from anger comes delusion, and fr
 If he stopped parking there tomorrow, would you still want his tyres flat?"""),
 ]
 
+# Being tested (SHLOKA_QUOTE_VERSES=1): a verse speaks only in its own words, and the guide's reading of it stands
+# apart. Small models often change a verse when they retell it: 12 of 45 replies read on 2026-12-27.
+_RETELL_RULES = (
+    """- Teach from the verses provided. Every sentence that says what Krishna or the Gita teaches must cite the verse in square brackets, exactly like [BG2.47]. Never cite a verse that was not provided.""",
+    """- If you quote a translation, put its exact words in double quotes. Otherwise paraphrase without quotation marks. Never invent scripture.""",
+)
+_QUOTE_RULES = (
+    """- Let the verses speak for themselves. When you say what Krishna or a scripture says, copy the verse's own words, at least five in a row, in double quotes after a few words that introduce them, with the verse id right after, exactly like this: Krishna tells Arjuna, "To work alone you have the right, and not to its fruits" [BG2.47]. Put nothing else in that sentence. One or two such sentences are enough. Never cite a verse that was not provided.""",
+    """- Then say what you take from it for this student, in sentences of your own: "For you, that might mean..." or "I read that as...". In those sentences never write that Krishna, the Gita or a verse says, teaches or means something, and add no verse id: they are your thoughts, not scripture.""",
+)
+CHAT_SYSTEM_PROMPT_QUOTING = CHAT_SYSTEM_PROMPT
+for _old, _new in zip(_RETELL_RULES, _QUOTE_RULES):
+    assert _old in CHAT_SYSTEM_PROMPT_QUOTING
+    CHAT_SYSTEM_PROMPT_QUOTING = CHAT_SYSTEM_PROMPT_QUOTING.replace(_old, _new)
+CHAT_EXAMPLE_QUOTING = [
+    (CHAT_EXAMPLE[0][0],
+     """Months of being blocked in your own driveway would wear anyone down. Wanting him to feel some of that is a very human reaction.
+
+Before you act, listen to where anger leads. Krishna tells Arjuna, "From anger there comes delusion; from delusion, the loss of memory; from the loss of memory, the destruction of discrimination" [BG2.63]. Discrimination here is good judgement, and I think yours is what's at stake tonight: flattening his tyres would be the anger choosing for you. That doesn't mean putting up with it. You can tell him plainly, or ask for help through the proper channels.
+
+What would you say to him if you could say it without anger?"""),
+    (CHAT_EXAMPLE[1][0],
+     """I won't pretend he has been fair to you. But I'd push back on calling it fair. Fairness would get your driveway back; damaging his car is about making him hurt.
+
+Krishna's warning about anger ends like this: "with the destruction of discrimination, he is lost" [BG2.63]. I read that as losing the very sense that tells fairness from revenge. So it's worth asking which one you actually want.
+
+If he stopped parking there tomorrow, would you still want his tyres flat?"""),
+]
+
 # The worked example's verses, word for word as they appear in it (checks accept citing them).
 CHAT_EXAMPLE_VERSES = [
     {"verse_id": "BG2.63", "speaker": "Krishna", "translation": "From anger there comes delusion; from delusion, the loss of memory; from the loss of memory, the destruction of discrimination; and with the destruction of discrimination, he is lost."},
@@ -159,15 +188,17 @@ NO_VERSES_NOTE = "Verses: (none for this message; reply as a teacher would, with
 
 
 def build_chat_messages(history: list[dict], verses: list[dict], instruction: str | None = None,
-                        loose: bool = False, with_example: bool = True) -> list[dict]:
+                        loose: bool = False, with_example: bool = True, quote_only: bool = False) -> list[dict]:
     """history: [{"role": "user" | "guide", "content": str}, ...], ending with the student's message.
     The verses for this turn are attached to the student's latest message.
-    with_example=False: no worked example (the form a fine-tuned guide is trained and run on)."""
+    with_example=False: no worked example (the form a fine-tuned guide is trained and run on).
+    quote_only: the guide quotes a verse instead of retelling it."""
+    system = CHAT_SYSTEM_PROMPT_QUOTING if quote_only else CHAT_SYSTEM_PROMPT
     if not with_example:
-        messages = [{"role": "system", "content": CHAT_SYSTEM_PROMPT}]
+        messages = [{"role": "system", "content": system}]
     else:
-        messages = [{"role": "system", "content": CHAT_SYSTEM_PROMPT_WITH_EXAMPLE}]
-        for student, guide in CHAT_EXAMPLE:
+        messages = [{"role": "system", "content": system + "\n\n" + CHAT_EXAMPLE_NOTE}]
+        for student, guide in CHAT_EXAMPLE_QUOTING if quote_only else CHAT_EXAMPLE:
             messages += [{"role": "user", "content": student}, {"role": "assistant", "content": guide}]
     earlier, latest = history[:-1][-MAX_HISTORY_MESSAGES:], history[-1]
     for turn in earlier:

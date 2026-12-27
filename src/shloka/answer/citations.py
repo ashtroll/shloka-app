@@ -164,33 +164,80 @@ def _only_quotes_the_verse_just_cited(sentence: str, previous: str, provided: di
     return all(any(quote_found(q, s) for s in sources) for q in quotes)
 
 
-def uncited_claims(answer: str, provided: dict[str, list[str]] | None = None) -> list[str]:
-    """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
-    A citation right after the sentence's full stop counts for that sentence. provided: as in check_grounding."""
+def _masked_sentences(answer: str) -> list[str]:
+    """The answer's sentences, with citations written [BG2:47]. A citation right after a sentence's full
+    stop belongs to that sentence, and a quotation is one unit even when it holds several sentences."""
     answer = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
     masked = _CITATION_DOT.sub(lambda m: m.group(0).replace(".", ":"), answer)  # "[BG2.47]" must not split a sentence
-    # A quotation is one unit even when it holds several sentences.
     masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
     masked = re.sub(r"([.?!])\s*((?:\[[A-Z]{2,3}\d+(?::\d+)*\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
+    return [s.strip() for s in _SENTENCE.findall(masked) if s.strip()]
+
+
+def uncited_claims(answer: str, provided: dict[str, list[str]] | None = None) -> list[str]:
+    """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
+    provided: as in check_grounding."""
     found = []
     previous = ""
-    for sentence in _SENTENCE.findall(masked):
-        text = sentence.strip()
+    for text in _masked_sentences(answer):
         claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
         sums_up = _CONCLUSION.search(text) and _MASKED_CITATION.search(previous)
         if claim and not _MASKED_CITATION.search(text) and not text.endswith("?") and not _DENIAL.search(text) and not sums_up \
                 and not _only_quotes_the_verse_just_cited(text, previous, provided or {}):
             found.append(text)
-        if text:
-            previous = text
+        previous = text
+    return found
+
+
+# For a guide that may only quote: how many words may stand around a verse's own words, and what may
+# lead into them ('Krishna tells Arjuna, "..."'), so that no claim hides in the introduction
+# ('Krishna says cheating becomes "a great devourer"').
+MAX_WORDS_BEFORE_QUOTE = 12
+MAX_WORDS_AFTER_QUOTE = 4
+_LEADS_IN = re.compile(r"[:,]\s*$|\b(?:says?|said|asks?|asked|tells?|told|answers?|answered|adds?|added|reads?|that)"
+                       r"(?:\s+\w+)?\s*$", re.IGNORECASE)
+
+
+def _is_introduced_quotation(sentence: str, verse_ids: list[str], provided: dict[str, list[str]]) -> bool:
+    """True for a short introduction followed by the exact words of one of these verses, and little else."""
+    def words(text: str) -> int:
+        return len(re.findall(r"\w[\w'-]*", _MASKED_CITATION.sub(" ", text)))
+    sources = [t for v in verse_ids for t in provided.get(v, [])]
+    end = 0
+    for m in QUOTE.finditer(sentence):
+        if len(m.group(1).split()) < MIN_QUOTE_WORDS:
+            continue
+        before = _MASKED_CITATION.sub(" ", sentence[end:m.start()])
+        if words(before) > MAX_WORDS_BEFORE_QUOTE or (words(before) and not _LEADS_IN.search(before)):
+            return False
+        if not any(quote_found(m.group(1), s) for s in sources):
+            return False
+        end = m.end()
+    return end > 0 and words(sentence[end:]) <= MAX_WORDS_AFTER_QUOTE
+
+
+def retold_verses(answer: str, provided: dict[str, list[str]]) -> list[str]:
+    """Sentences that cite a verse, or say what Krishna or a scripture says, in words that are not the
+    verse's own. What the guide makes of a verse belongs in a sentence that claims nothing about scripture."""
+    found = []
+    previous = ""
+    for text in _masked_sentences(answer):
+        cited = _MASKED_CITATION.findall(text)
+        claim = _SCRIPTURE_CLAIM.search(text) or (_KRISHNA.search(previous) and _PRONOUN_CLAIM.search(text))
+        if cited or (claim and not text.endswith("?") and not _DENIAL.search(text)):
+            ids = [m[1:-1].replace(":", ".") for m in cited or _MASKED_CITATION.findall(previous)]
+            if not _is_introduced_quotation(text, ids, provided):
+                found.append(text)
+        previous = text
     return found
 
 
 def check_grounding(answer: str, provided: dict[str, list[str]],
                     speakers: dict[str, str] | None = None, conversation: bool = False,
-                    quotable: list[str] | None = None) -> list[str]:
+                    quotable: list[str] | None = None, quote_only: bool = False) -> list[str]:
     """provided maps verse id -> its translation texts; speakers maps verse id -> speaker.
     conversation: a reply may skip citations, but any sentence about what the scripture teaches must cite.
+    quote_only: such a sentence must also let the verse speak in its own words (see retold_verses).
     Returns problems; empty means grounded."""
     problems = []
     cited = cited_ids(answer)
@@ -198,6 +245,10 @@ def check_grounding(answer: str, provided: dict[str, list[str]],
         problems += [f"claims what the Gita teaches without citing: {c[:60]!r}" for c in uncited_claims(answer, provided)]
     elif not cited:
         problems.append("no verse cited")
+    if quote_only:
+        problems += ["retells a verse instead of quoting it (copy the verse's own words in double quotes after a "
+                     f"short introduction, and keep your own thoughts in separate sentences): {c[:60]!r}"
+                     for c in retold_verses(answer, provided)]
     for verse_id in cited:
         if verse_id not in provided:
             problems.append(f"cites {verse_id}, which was not retrieved")

@@ -59,6 +59,7 @@ class AnswerSettings:
     min_score: float = 0.48
     max_question_chars: int = 500
     chat_example: bool = True     # the worked example in the chat prompt; off for a fine-tuned guide
+    quote_only: bool = False      # being tested: the guide quotes a verse and never retells it
 
 
 GUIDANCE_MAX_VERSES = 5
@@ -311,7 +312,8 @@ class AnswerService:
                 speakers.setdefault(v["verse_id"], v["speaker"])
 
         def check(text: str) -> list[str]:
-            problems = check_grounding(text, provided, speakers, conversation=conversation, quotable=quotable)
+            problems = check_grounding(text, provided, speakers, conversation=conversation, quotable=quotable,
+                                       quote_only=conversation and self.settings.quote_only)
             if previous_reply and repeats(text, previous_reply):
                 problems.append(REPEAT_PROBLEM)
             problems += [f"presents a harmful habit as fine ({m!r}); restraint means turning away from it"
@@ -413,7 +415,8 @@ class AnswerService:
         if self._generator is not None:
             context = self._context(verses)
             messages = build_chat_messages(history, context, self._instruction(topic, risk),
-                                           loose=loose and bool(results), with_example=self.settings.chat_example)
+                                           loose=loose and bool(results), with_example=self.settings.chat_example,
+                                           quote_only=self.settings.quote_only)
             # The bias check allows the word "caste" when the student used it, in this message or an earlier one.
             reply, status, problems = self._generate_checked(
                 messages, context, "\n".join(user_turns), conversation=True, quotable=user_turns, previous_reply=last_guide)
