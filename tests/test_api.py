@@ -89,21 +89,25 @@ def test_internal_errors_are_hidden():
     assert "secret" not in r.text
 
 
-def test_daily_verses_are_krishnas_and_not_sensitive():
+def test_daily_verses_are_krishnas_and_safe_for_anyone_to_read():
     from shloka import config
     from shloka.api.daily import DAILY_VERSES
     from shloka.data.load import read_jsonl
+    from shloka.safety.at_risk import is_gentle
     from shloka.safety.bias import SENSITIVE_VERSES
 
     path = config.PROCESSED_DIR / config.OUTPUT_FILENAME
     if not path.exists():
         import pytest
         pytest.skip("dataset not built")
-    speakers = {r["verse_id"]: r["speaker"] for r in read_jsonl(path)}
+    records = read_jsonl(path)
+    speakers = {r["verse_id"]: r["speaker"] for r in records}
+    service = AnswerService(records, fake_search([]))
     assert len(set(DAILY_VERSES)) == len(DAILY_VERSES)
     for verse_id in DAILY_VERSES:
         assert speakers[verse_id] == "Krishna", verse_id
         assert verse_id not in SENSITIVE_VERSES, verse_id
+        assert is_gentle(verse_id, service.get_verse(verse_id)["translation"]["text"]), verse_id
 
 
 def test_browsers_always_ask_for_a_newer_page(tmp_path):

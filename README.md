@@ -95,7 +95,9 @@ By default the app shows verses only. To add explanations, run our own model ser
 on a machine with a GPU. All settings are listed in `src/shloka/api/main.py`. The project
 never sends questions to a third-party AI API.
 
-With Docker: `docker build -t shloka . && docker run -p 8000:8000 shloka`.
+With Docker: `docker build -t shloka . && docker run -p 8000:8000 shloka`. The image holds the Gita only for now.
+Behind a hosting company's front server, set `FORWARDED_ALLOW_IPS` to that server's address (or `*` if nothing else can
+reach the app). Without it, all visitors together share one limit of 20 messages a minute.
 
 ## Evaluate on a GPU (Kaggle, Google Colab)
 
