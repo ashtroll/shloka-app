@@ -1,10 +1,19 @@
-"""Repair a known corruption in the source: the letters "qu" were deleted from English words.
+"""Repair damage in the source's English translations.
+
+1. The letters "qu" were deleted from words.
 
 In most English translations of the source dataset, "qualities" appears as "alities",
 "equal" as "eal", "conquered" as "conered", and so on. The texts of Prabhupada and
 Purohit Swami are mostly intact, which is how the repairs below were derived: each
 damaged token is not a word, and inserting "qu" gives exactly one word that appears
 intact elsewhere in the corpus. Every entry was reviewed by hand.
+
+2. The letters "eb" were deleted too: "rebirth" appears as "rirth", "thereby" as "thery".
+3. Single typing errors in the translations the site shows.
+
+Found by looking up every word of the translations in a large English vocabulary; each entry was
+checked in its sentence. Damaged words that happen to be real words are not covered ("vanquish"
+became "vanish" in two texts the site does not show).
 
 This restores the translators' wording; it does not change it. Only English texts are repaired.
 """
@@ -31,19 +40,47 @@ QU_REPAIRS: dict[str, str] = {
     "subseent": "subsequent", "technie": "technique", "tranil": "tranquil",
     "tranility": "tranquility", "tranillity": "tranquillity", "unconerable": "unconquerable",
     "unconered": "unconquered", "unie": "unique",
+    "acisition": "acquisition", "ake": "quake", "alifies": "qualifies", "conseence": "consequence",
+    "ealising": "equalising", "enirer": "enquirer", "ick": "quick", "iescence": "quiescence",
+    "ieted": "quieted", "ietened": "quietened", "ietness": "quietness", "ietude": "quietude",
+    "inadeate": "inadequate", "ivers": "quivers", "relinish": "relinquish",
+    "relinished": "relinquished", "relinishes": "relinquishes", "seel": "sequel",
+    "subseently": "subsequently", "unacired": "unacquired", "unalified": "unqualified",
+    "unealled": "unequalled",
 }
+
+EB_REPAIRS: dict[str, str] = {
+    "darred": "debarred", "eyrow": "eyebrow", "eyrows": "eyebrows", "fele": "feeble",
+    "rirth": "rebirth", "rorn": "reborn", "thery": "thereby", "whery": "whereby",
+}
+
+TYPO_REPAIRS: dict[str, str] = {
+    "airse": "arise", "aswy": "away", "attans": "attains", "atttachment": "attachment",
+    "austeritty": "austerity", "betweenn": "between", "bodiesof": "bodies of",
+    "byignorance": "by ignorance", "devotin": "devotion", "devotio": "devotion",
+    "dissoution": "dissolution", "doubtessly": "doubtlessly", "etther": "ether",
+    "gaininng": "gaining", "gread": "great", "hereaftter": "hereafter", "hight": "high",
+    "incomprehensibel": "incomprehensible", "lasing": "lasting", "mannifestations": "manifestations",
+    "nevr": "never", "objectts": "objects", "peirsh": "perish", "perfom": "perform",
+    "pracitsed": "practised", "receievd": "received", "resortt": "resort", "sacirifce": "sacrifice",
+    "slef": "self", "thanyou": "than You", "thights": "thighs", "thnderbolt": "thunderbolt",
+    "thosand": "thousand", "trully": "truly", "unift": "unfit", "whome": "whom", "witth": "with",
+    "wok": "work", "worlda": "world",
+}
+
+REPAIRS: dict[str, str] = {**QU_REPAIRS, **EB_REPAIRS, **TYPO_REPAIRS}
 
 _WORD = re.compile(r"[A-Za-z]+")
 
 
-def repair_missing_qu(text: str) -> tuple[str, int]:
+def repair_words(text: str) -> tuple[str, int]:
     """Return (repaired text, number of words repaired). Capitalisation of the first letter is kept."""
     count = 0
 
     def fix(match: re.Match) -> str:
         nonlocal count
         word = match.group(0)
-        replacement = QU_REPAIRS.get(word.lower())
+        replacement = REPAIRS.get(word.lower())
         if replacement is None:
             return word
         count += 1

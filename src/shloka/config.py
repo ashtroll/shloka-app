@@ -23,7 +23,7 @@ OUTPUT_FILENAME = "gita_v1.jsonl"
 MANIFEST_FILENAME = "manifest.json"
 
 # Version of the output record layout (not a product version).
-SCHEMA_VERSION = 2  # 2: added "speaker" and per-text "qu_repairs"
+SCHEMA_VERSION = 2  # 2: added "speaker" and per-text "qu_repairs" (words repaired, see data/repairs.py)
 
 # --- Expected shape of the source ---
 # Chapter 13 has 35 records: this edition includes the opening verse

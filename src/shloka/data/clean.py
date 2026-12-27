@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 from shloka.data.field_map import CORE_FIELDS, UNKNOWN, UNVERIFIED
-from shloka.data.repairs import repair_missing_qu
+from shloka.data.repairs import repair_words
 
 _SPACES = re.compile(r"[ \t]+")
 # Source texts that only say a contributor has no text for this verse,
@@ -53,7 +53,7 @@ def extract_texts(
             meaning = field_map.get((contributor_key, field_type), {"kind": UNKNOWN, "language": UNKNOWN})
             repairs = 0
             if meaning["language"] == "en":
-                text, repairs = repair_missing_qu(text)
+                text, repairs = repair_words(text)
             texts.append({
                 "contributor_key": contributor_key,
                 "author": author,
