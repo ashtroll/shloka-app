@@ -104,3 +104,14 @@ def test_daily_verses_are_krishnas_and_not_sensitive():
     for verse_id in DAILY_VERSES:
         assert speakers[verse_id] == "Krishna", verse_id
         assert verse_id not in SENSITIVE_VERSES, verse_id
+
+
+def test_browsers_always_ask_for_a_newer_page(tmp_path):
+    (tmp_path / "index.html").write_text("<p>new</p>")
+    (tmp_path / "app.js").write_text("1")
+    (tmp_path / "font.woff2").write_bytes(b"x")
+    c = TestClient(create_app(AnswerService(RECORDS, fake_search([("BG2.47", 0.8)])), static_dir=tmp_path))
+    assert c.get("/").headers["cache-control"] == c.get("/app.js").headers["cache-control"] == "no-cache"
+    assert "max-age" in c.get("/font.woff2").headers["cache-control"]
+    again = c.get("/app.js", headers={"If-None-Match": c.get("/app.js").headers["etag"]})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"

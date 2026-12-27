@@ -44,6 +44,17 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
 
 
+class WebFiles(StaticFiles):
+    """The page's files. Browsers ask for a newer version every time (a cheap question when nothing
+    changed), so a returning visitor never keeps an old page after a fix. Fonts don't change."""
+
+    def file_response(self, full_path, *args, **kwargs):
+        response = super().file_response(full_path, *args, **kwargs)
+        fonts = str(full_path).endswith(".woff2")
+        response.headers["Cache-Control"] = "public, max-age=2592000" if fonts else "no-cache"
+        return response
+
+
 def daily_verse_id(date: datetime.date, candidates: list[str]) -> str:
     """Same verse for everyone on a date: a stable hash of the date picks from the candidates."""
     digest = hashlib.sha256(date.isoformat().encode()).digest()
@@ -166,6 +177,6 @@ def create_app(
         return Response("\n".join(lines) + "\n", media_type="text/plain")
 
     if static_dir is not None and static_dir.exists():
-        app.mount("/", StaticFiles(directory=static_dir, html=True), name="web")
+        app.mount("/", WebFiles(directory=static_dir, html=True), name="web")
 
     return app
