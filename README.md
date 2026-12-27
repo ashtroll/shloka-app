@@ -18,8 +18,9 @@ no caste or gender bias added to the text, and no verses softened or removed.
   and made search worse, so they are kept but not used. Gate (80% hit@5 on human labels) not yet met.
 - Phase 3, answers: grounded explanations from a self-hosted open-weight model
   (Qwen3-4B-Thinking-2507, Apache 2.0; it reasons before answering), withheld if any citation, quote, speaker or bias check fails.
-  Crisis messages get a fixed verse and helplines; questions about harming, cheating, cravings or envy
-  get the verses where Krishna addresses them.
+  Crisis messages get a fixed verse and helplines, found by word patterns and, with a guide model that answers directly,
+  by the model itself (`python scripts/evaluate_crisis.py`). Possible signs add the helplines under the reply and keep
+  verses on death away. Questions about harming, cheating, cravings or envy get the verses where Krishna addresses them.
 - Phase 4, API: done ([docs/api.md](docs/api.md)).
 - Phase 5, web: question page, verse pages, topic pages (`/topics/`), answer feedback; checked at phone width.
 - Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app. Hosting not set up yet.
@@ -96,8 +97,10 @@ never sends questions to a third-party AI API.
 
 With Docker: `docker build -t shloka . && docker run -p 8000:8000 shloka`.
 
-## Evaluate on a GPU (Google Colab)
+## Evaluate on a GPU (Kaggle, Google Colab)
 
+- `notebooks/kaggle_checks.ipynb` runs the tests that need a graphics card on Kaggle's two free T4s, with both guide
+  models at once: crisis check, test conversations, and replies to 60 questions for reading by hand.
 - `notebooks/colab_answers.ipynb` compares answer models on the dev questions plus bias
   and crisis probes (`scripts/evaluate_answers.py`).
 - `notebooks/colab_expand.ipynb` generates the situation lines used by search

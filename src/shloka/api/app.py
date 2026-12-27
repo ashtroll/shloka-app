@@ -91,6 +91,7 @@ def create_app(
             "status": "ok",
             "verses": len(service.verse_ids),
             "explanations": "enabled" if service.explanations_enabled else "disabled",
+            "crisis_check": service.crisis_detection,
         }
 
     @app.post("/api/ask")

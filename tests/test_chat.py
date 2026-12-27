@@ -165,7 +165,7 @@ def test_worked_example_verses_count_as_given_and_get_cards():
 
 def test_when_nothing_clears_the_gate_the_closest_verses_come_marked_as_loose():
     model = ScriptedModel("I hear you. What happened?")
-    result = svc(model, scores=(("BG2.47", 0.45), ("BG2.63", 0.30))).chat([user("a long story about my week")])
+    result = svc(model, scores=(("BG2.47", 0.45), ("BG2.48", 0.30))).chat([user("a long story about my week")])
     assert [v["verse_id"] for v in result["verses"]] == ["BG2.47"]
     assert "loosely related" in model.calls[0][-1]["content"]
 

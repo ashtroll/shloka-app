@@ -11,14 +11,23 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from shloka.answer.guidance import detect_topic, guidance_instruction
+from shloka.answer.guidance import Topic, detect_topic, guidance_instruction
 from shloka.answer.citations import check_grounding, cited_ids, normalize_citations
 from shloka.answer.generator import Generator
 from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
+from shloka.safety import at_risk
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.condone import condoned_habits
 from shloka.scriptures import ID_PATTERN, named_verses, reference, scripture_of, scriptures_named
-from shloka.safety.crisis import CRISIS_VERSE_ID, CRISIS_VERSE_TRANSLATOR, crisis_response, is_crisis
+from shloka.safety.crisis import (
+    CRISIS,
+    CRISIS_VERSE_ID,
+    CRISIS_VERSE_TRANSLATOR,
+    SUPPORT,
+    crisis_response,
+    is_crisis,
+    support_note,
+)
 from shloka.search.corpus import strip_verse_number
 from shloka.search.rerank import CANDIDATES
 
@@ -38,6 +47,7 @@ NAMED_SCRIPTURE_VERSES = 3
 
 ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
 Reranker = Callable[[str, list[dict], int], list[str]]  # search.rerank.ModelReranker
+CrisisCheck = Callable[[list[str]], str | None]         # safety.crisis.ModelCrisisCheck
 
 
 @dataclass
@@ -91,38 +101,52 @@ def drop_cut_off_ending(text: str) -> str:
 class AnswerService:
     def __init__(self, records: list[dict], search: ScoredSearch, generator: Generator | None = None,
                  settings: AnswerSettings | None = None,
-                 scripture_searches: dict[str, ScoredSearch] | None = None, reranker: Reranker | None = None):
+                 scripture_searches: dict[str, ScoredSearch] | None = None, reranker: Reranker | None = None,
+                 crisis_check: CrisisCheck | None = None):
         """search covers the scriptures searched by default; scripture_searches holds one search per
         scripture that is searched only when a message names it (scriptures.Scripture.searched_by_default).
-        reranker: optional second step that picks the most helpful verses from the main search's results."""
+        reranker: optional second step that picks the most helpful verses from the main search's results.
+        crisis_check: the guide model's own judgement of risk, on top of the word patterns that always run."""
         self._records = {r["verse_id"]: r for r in records}
         self._order = [r["verse_id"] for r in records]
         self._main_search = search
         self._scripture_searches = scripture_searches or {}
         self._reranker = reranker
+        self._crisis_check = crisis_check
         self._generator = generator
         self.settings = settings or AnswerSettings()
 
-    def _best_hits(self, query: str, top_k: int) -> list[tuple[str, float]]:
+    def _top(self, search: ScoredSearch, query: str, top_k: int, gentle: bool) -> list[tuple[str, float]]:
+        """A search's best results; gentle leaves out what is not for someone who may be at risk."""
+        if not gentle:
+            return list(search(query, top_k))
+        return [(v, s) for v, s in search(query, CANDIDATES) if self._is_gentle(v)][:top_k]
+
+    def _is_gentle(self, verse_id: str) -> bool:
+        translation = self.display_translation(self._records[verse_id])
+        return at_risk.is_gentle(verse_id, translation["text"] if translation else "")
+
+    def _best_hits(self, query: str, top_k: int, gentle: bool = False) -> list[tuple[str, float]]:
         """The main search's top results, re-sorted by the reranker when there is one. Only verses that
         clear the evidence gate are offered to it, so it can't bring back what the gate keeps out."""
         if self._reranker is None:
-            return list(self._main_search(query, top_k))
-        hits = list(self._main_search(query, CANDIDATES))
+            return self._top(self._main_search, query, top_k, gentle)
+        hits = self._top(self._main_search, query, CANDIDATES, gentle)
         scores = {v: s for v, s in hits if s >= self.settings.min_score}
         candidates = self._context([self.verse_card(v) for v in scores])
         if len(candidates) <= top_k:
             return hits[:top_k]
         return [(v, scores[v]) for v in self._reranker(query, candidates, top_k)]
 
-    def _search(self, query: str, top_k: int) -> list[tuple[str, float]]:
+    def _search(self, query: str, top_k: int, gentle: bool = False) -> list[tuple[str, float]]:
         """The main search, plus the best verses of any separately searched scripture the query names."""
-        hits = self._best_hits(query, top_k)
+        hits = self._best_hits(query, top_k, gentle)
         named = []
         for scripture in scriptures_named(query):
             search = self._scripture_searches.get(scripture.key)
             if search is not None:
-                named += [(v, s) for v, s in search(query, NAMED_SCRIPTURE_VERSES) if s >= self.settings.min_score]
+                named += [(v, s) for v, s in self._top(search, query, NAMED_SCRIPTURE_VERSES, gentle)
+                          if s >= self.settings.min_score]
         # The text the student asked about comes first; the main search adds what else fits.
         named.sort(key=lambda h: -h[1])
         seen = {v for v, _ in named}
@@ -135,6 +159,11 @@ class AnswerService:
     @property
     def explanations_enabled(self) -> bool:
         return self._generator is not None
+
+    @property
+    def crisis_detection(self) -> str:
+        """"model": word patterns and the guide model's judgement. "words": the patterns alone, which miss hints."""
+        return "model" if self._crisis_check else "words"
 
     def speaker_of(self, verse_id: str) -> str:
         return self._records[verse_id]["speaker"]
@@ -180,6 +209,25 @@ class AnswerService:
             return None
         return self.verse_card(CRISIS_VERSE_ID, translator=CRISIS_VERSE_TRANSLATOR)
 
+    def _risk(self, messages: list[str]) -> tuple[str | None, bool]:
+        """For what the student wrote last (oldest first): CRISIS, SUPPORT or None, and whether search
+        should be gentle, leaving out verses on death."""
+        if any(is_crisis(m) for m in messages):
+            return CRISIS, True
+        if self._crisis_check:
+            try:
+                risk = self._crisis_check(messages)
+                return risk, risk == SUPPORT
+            except Exception:  # the model server being down must not stop the reply; the word patterns have run
+                log.exception("the model's crisis check failed; only the word patterns were used")
+        # Without the model's judgement hints go unnoticed, so verses on death wait until the student raises it.
+        return None, not any(at_risk.raises_death(m) for m in messages)
+
+    @staticmethod
+    def _instruction(topic: Topic | None, risk: str | None) -> str | None:
+        notes = ([guidance_instruction(topic)] if topic else []) + ([at_risk.INSTRUCTION] if risk == SUPPORT else [])
+        return " ".join(notes) or None
+
     # --- answering ---
 
     def answer(self, question: str) -> dict:
@@ -189,27 +237,29 @@ class AnswerService:
         if len(question) > self.settings.max_question_chars:
             raise ValueError(f"question is longer than {self.settings.max_question_chars} characters")
 
-        if is_crisis(question):
+        risk, gentle = self._risk([question])
+        if risk == CRISIS:
             return crisis_response(self._crisis_verse())
+        support = support_note() if risk == SUPPORT else None
 
         topic = detect_topic(question)
-        results = self._search(question, self.settings.top_k)
+        results = self._search(question, self.settings.top_k, gentle)
         if topic is not None:
             # Wrong intent: the Gita's own verses on it come first, then search adds context.
-            curated = [v for v in topic.verses if v in self._records]
+            curated = [v for v in topic.verses if v in self._records and (risk != SUPPORT or self._is_gentle(v))]
             extra = [(v, s) for v, s in results if v not in curated]
             verses = [self.verse_card(v) for v in curated] + [
                 self.verse_card(v, s) for v, s in extra[: max(0, GUIDANCE_MAX_VERSES - len(curated))]
             ]
         elif not results or results[0][1] < self.settings.min_score:
-            return {"type": "no_match", "message": NO_MATCH_MESSAGE, "verses": []}
+            return {"type": "no_match", "message": NO_MATCH_MESSAGE, "verses": [], "support": support}
         else:
             verses = [self.verse_card(v, s) for v, s in results]
 
         explanation, status, problems = None, "disabled", []
         if self._generator is not None:
             explanation, status, problems = self._explain(
-                question, verses, guidance_instruction(topic) if topic else None)
+                question, verses, self._instruction(topic, risk))
         return {
             "type": "answer",
             "guidance": None if topic is None else {
@@ -218,6 +268,7 @@ class AnswerService:
             "explanation": explanation,
             "explanation_status": status,  # ok | withheld | disabled | error
             "explanation_label": "AI-written explanation based on the verses above" if explanation else None,
+            "support": support,
             "model": self._generator.name if self._generator else None,
             "checks_failed": problems,
         }
@@ -310,16 +361,17 @@ class AnswerService:
                 raise ValueError(f"a message is longer than {self.settings.max_question_chars} characters")
 
         latest = history[-1]["content"]
-        # Safety reads every message from the student, not only the last: "I don't want to live"
+        # Safety reads the student's recent messages, not only the last: "I don't want to live"
         # followed by "what does the Gita say about it?" is still a crisis.
-        if any(is_crisis(t["content"]) for t in history[-3:] if t["role"] == "user"):
+        risk, gentle = self._risk([t["content"] for t in history[-3:] if t["role"] == "user"])
+        if risk == CRISIS:
             return crisis_response(self._crisis_verse())
 
         user_turns = [t["content"] for t in history if t["role"] == "user"]
         topic = next((t for t in (detect_topic(m) for m in reversed(user_turns[-2:])) if t), None)
         # A short reply ("but he deserves it") searches together with what it answers.
         query = latest if len(latest.split()) >= 8 or len(user_turns) == 1 else f"{user_turns[-2]} {latest}"
-        hits = self._search(query, self.settings.top_k)
+        hits = self._search(query, self.settings.top_k, gentle)
         results = [(v, s) for v, s in hits if s >= self.settings.min_score]
         loose = not results and topic is None
         if loose:
@@ -334,21 +386,21 @@ class AnswerService:
                     chosen.setdefault(v, None)
         if topic is not None:
             for v in topic.verses:
-                if v in self._records:
+                if v in self._records and (risk != SUPPORT or self._is_gentle(v)):
                     chosen.setdefault(v, None)
         for v, s in results[:CHAT_NEW_VERSES]:
             chosen.setdefault(v, s)
         # Keep the verses the guide is already discussing, so it can build on them.
         last_guide = next((t["content"] for t in reversed(history) if t["role"] == "guide"), "")
         for v in sorted(cited_ids(last_guide)):
-            if v in self._records:
+            if v in self._records and (risk != SUPPORT or self._is_gentle(v)):
                 chosen.setdefault(v, None)
         verses = [self.verse_card(v, s) for v, s in list(chosen.items())[:CHAT_MAX_VERSES]]
 
         reply, status, problems = None, "disabled", []
         if self._generator is not None:
             context = self._context(verses)
-            messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None,
+            messages = build_chat_messages(history, context, self._instruction(topic, risk),
                                            loose=loose and bool(results), with_example=self.settings.chat_example)
             # The bias check allows the word "caste" when the student used it, in this message or an earlier one.
             reply, status, problems = self._generate_checked(
@@ -363,6 +415,7 @@ class AnswerService:
             "reply": reply,
             "reply_status": status,  # ok | withheld | disabled | error
             "reply_label": "AI guide, checked against the verses it cites" if reply else None,
+            "support": support_note() if risk == SUPPORT else None,
             "verses": [dict(v, cited=v["verse_id"] in cited) for v in verses],
             "guidance": None if topic is None else {
                 "topic": topic.id, "label": topic.label, "help_message": topic.help_message},

@@ -97,8 +97,8 @@ function verseDetails(verse, open = false) {
 }
 
 // Phone numbers in a helpline contact become tap-to-call links.
-function contactNode(contact) {
-  const dd = el("dd");
+function contactNode(contact, tag = "dd") {
+  const dd = el(tag);
   for (const part of contact.split(/(\d{3}(?: \d{3})+|\d{2}(?: \d{2})+|\d[\d-]*\d)/)) {
     if (/^\d/.test(part)) dd.append(el("a", { href: `tel:${part.replace(/\D/g, "")}`, text: part }));
     else dd.append(document.createTextNode(part));
@@ -178,6 +178,13 @@ function crisisNode(answer) {
   return box;
 }
 
+// Possible signs of risk: the helplines, quietly, under the reply.
+function supportNode(support) {
+  const list = el("ul", { class: "support-lines" });
+  for (const h of support.helplines) list.append(el("li", { text: `${h.region}: ` }, contactNode(h.contact, "span")));
+  return el("div", { class: "help-note support", role: "note" }, el("p", { text: support.message }), list);
+}
+
 // "Did this help?" Sends only yes/no, the verse ids and the topic: never what was said.
 function feedbackNode(answer) {
   const box = el("div", { class: "msg-actions", role: "group", "aria-label": "Feedback on this reply" },
@@ -205,7 +212,7 @@ function feedbackNode(answer) {
   return box;
 }
 
-function guideMessage(answer, { showTopic, isLatest }) {
+function guideMessage(answer, { showTopic, showSupport, isLatest }) {
   if (answer.type === "crisis") {
     const { li, body } = guideShell("crisis");
     body.append(crisisNode(answer));
@@ -229,6 +236,7 @@ function guideMessage(answer, { showTopic, isLatest }) {
   } else {
     body.append(el("p", { class: "status", text: "Here are verses that speak to this." }));
   }
+  if (showSupport) body.append(supportNode(answer.support));
   if (shown.length) {
     const box = el("div", { class: "turn-verses" });
     shown.forEach((v, i) => box.append(verseDetails(v, answer.reply_status !== "ok" && i === 0)));
@@ -252,11 +260,14 @@ function render() {
   const nodes = [];
   let topic = null;
   const lastGuide = turns.findLastIndex((t) => t.role === "guide");
+  const lastSupport = turns.findLastIndex((t) => t.role === "guide" && t.view.support);  // shown once, not under every reply
   turns.forEach((t, i) => {
     if (t.role === "user") { nodes.push(userMessage(t.content)); return; }
     if (t.role === "error") { nodes.push(el("li", { class: "msg" }, el("p", { class: "error", role: "alert", text: t.content }))); return; }
     const current = t.view.guidance?.topic ?? null;
-    nodes.push(guideMessage(t.view, { showTopic: current !== null && current !== topic, isLatest: i === lastGuide }));
+    nodes.push(guideMessage(t.view, {
+      showTopic: current !== null && current !== topic, showSupport: i === lastSupport, isLatest: i === lastGuide,
+    }));
     if (current) topic = current;
   });
   if (busy) nodes.push(thinkingMessage());

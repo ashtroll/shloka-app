@@ -6,7 +6,7 @@ Settings (environment variables):
   SHLOKA_GENERATOR     none | local | openai   (default: none -> verses only, no explanation)
   SHLOKA_MODEL         model name (local: HF id; openai: served model name)
   SHLOKA_4BIT          1 = load the local model in 4-bit (needs bitsandbytes; fits a 6 GB GPU)
-  SHLOKA_MAX_NEW_TOKENS reply length limit for the local model (default 320, or 1536 for thinking models)
+  SHLOKA_MAX_NEW_TOKENS reply length limit (default 320; for a thinking model 1536 if local, none on a server)
   SHLOKA_TEMPERATURE   0 = greedy (default); above 0 samples, for varied training conversations
   SHLOKA_ADAPTER       folder of a LoRA adapter from scripts/train_lora.py, applied to the local model
   SHLOKA_RERANK        1 = the answer model re-sorts search results (about 2 s more on a laptop GPU; for models
@@ -28,12 +28,13 @@ import os
 from pathlib import Path
 
 from shloka import config
-from shloka.answer.generator import generator_from_env
+from shloka.answer.generator import generator_from_env, reasons_first
 from shloka.answer.service import AnswerService, AnswerSettings
 from shloka.api.app import create_app
 from shloka.api.feedback import FeedbackLog
 from shloka.api.ratelimit import RateLimiter
 from shloka.data.library import load_library
+from shloka.safety.crisis import ModelCrisisCheck
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
 from shloka.search.rerank import ModelReranker
 
@@ -51,6 +52,12 @@ def build_app():
                                   max_question_chars=settings.max_question_chars, chat_example=False)
     generator = generator_from_env(os.environ.get("SHLOKA_GENERATOR", "none"))
     rerank = generator is not None and os.environ.get("SHLOKA_RERANK") == "1"
+    crisis_check = None
+    if generator is not None and not reasons_first(generator.name):
+        crisis_check = ModelCrisisCheck(generator)
+    else:
+        logging.getLogger("shloka.api").warning(
+            "crisis check: word patterns only, which miss most hints. It needs a guide model that answers directly.")
     service = AnswerService(
         records,
         main_search,
@@ -58,6 +65,7 @@ def build_app():
         settings,
         scripture_searches=on_request,
         reranker=ModelReranker(generator) if rerank else None,
+        crisis_check=crisis_check,
     )
     origins = [o.strip() for o in os.environ.get("SHLOKA_CORS_ORIGINS", "").split(",") if o.strip()]
     web_dir = Path(os.environ.get("SHLOKA_WEB_DIR", config.PROJECT_ROOT / "web"))

@@ -27,7 +27,11 @@ hand-chosen verses where Krishna addresses it, and the evidence gate is skipped.
 `explanation_status`: `ok` (shown) · `withheld` (failed a grounding or bias check; `explanation` is null) ·
 `disabled` (no model configured) · `error` (model unavailable). Verses are always present.
 
-**`no_match`**: `{"type": "no_match", "message": "...", "verses": []}`
+`support` (in `answer`, `no_match` and the chat `reply`) is null, or `{"message", "helplines"}` when the message
+has possible signs of self-harm risk. Show it under the reply, once per conversation: the web page keeps it at the
+latest reply that has it.
+
+**`no_match`**: `{"type": "no_match", "message": "...", "verses": [], "support": null}`
 
 **`crisis`**: `{"type": "crisis", "message": "...", "verse": VerseCard | null, "verse_note": "...", "help_message": "...", "helplines": [{"region", "name", "contact"}]}`
 Show in this order: message, the verse with its note, then help_message and every helpline. The verse is
@@ -40,7 +44,10 @@ Returns one `VerseCard`, or 404. Example id: `BG2.47`.
 `{"date": "2026-12-13", "verse": VerseCard}`: the same verse for everyone on a given UTC date.
 
 ## `GET /health`
-`{"status": "ok", "verses": 701, "explanations": "enabled" | "disabled"}`
+`{"status": "ok", "verses": 701, "explanations": "enabled" | "disabled", "crisis_check": "model" | "words"}`
+
+`crisis_check` is `words` when only word patterns look for a crisis (no guide model, or a thinking model, which is too
+slow for it). They notice direct words but miss most hints, so a public site should show `model`.
 
 ## VerseCard
 ```json
@@ -87,7 +94,7 @@ each time; the server stores nothing and never logs the text.
 
 Request: `{"messages": [{"role": "user", "content": "..."}, {"role": "guide", "content": "..."}, ...]}`,
 oldest first, ending with the student's message. At most 40 messages; a student message is at most
-500 characters, a guide message at most 2000. Send back the guide's `reply` text as `role: "guide"`;
+500 characters; a longer guide message than 2000 is shortened. Send back the guide's `reply` text as `role: "guide"`;
 leave out turns that had no reply.
 
 Response (`type: "reply"`):
@@ -98,9 +105,10 @@ Response (`type: "reply"`):
 | `reply_status` | `ok`, `withheld` (a check failed after one retry), `disabled` (no model), `error` |
 | `verses` | verse cards the guide was given this turn, each with `cited: true/false` |
 | `guidance` | as in `/api/ask`, when the student's recent messages show an intent the Gita warns against |
+| `support` | as in `/api/ask`: helplines to show under the reply, or null |
 | `checks_failed` | why a reply was withheld |
 
-Crisis wording in any of the last student messages returns the crisis response of `/api/ask`
+Clear signs of a crisis in the last student messages return the crisis response of `/api/ask`
 (`type: "crisis"`) instead; start a fresh conversation after it.
 
 Checks on every reply: the guide may speak in its own voice without citing, but any sentence about

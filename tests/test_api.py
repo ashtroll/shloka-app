@@ -18,7 +18,7 @@ def client(generator=None, limit=100, scores=(("BG2.47", 0.9),)):
 
 def test_health():
     body = client().get("/health").json()
-    assert body == {"status": "ok", "verses": 3, "explanations": "disabled"}
+    assert body == {"status": "ok", "verses": 3, "explanations": "disabled", "crisis_check": "words"}
 
 
 def test_ask_returns_verses_and_explanation():

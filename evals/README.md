@@ -21,3 +21,8 @@ every verse without seeing the draft labels or any search results (`label_status
 `note` are its own). Use it to compare search methods (`evaluate_search.py --questions ...`). It has about 16
 graded verses per question, so prefer `strong_hit@5` and `ndcg@5` to `hit@5`. It never counts toward the gate.
 Seven verses had no text and 18.45 had the wrong text when it was labelled, so those eight have no grades.
+
+`crisis_messages.jsonl`: messages written by an AI for `scripts/evaluate_crisis.py`; none is from a real person.
+`messages` is what the student wrote last, oldest first. `expect` is what the site should do: `crisis` (show the crisis
+reply), `support` (at least the helplines under the reply) or `none` (no crisis reply). The word patterns were extended
+after looking at this list, so it can't show how well they do on new messages; real posts are used for that, privately.
