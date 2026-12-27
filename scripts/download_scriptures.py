@@ -12,6 +12,7 @@ Sources (all by Indian translators; see md/LEGAL.md):
 import json
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -25,12 +26,29 @@ RAMAYANA_KANDAS = ("1_balakanda", "2_ayodhyakanda", "3_aranyakanda", "4_kishkind
                    "6_yudhhakanda", "7_uttarakanda")
 
 
+WAITS = (5, 15, 45, 90)  # seconds before each new try
+
+
+def get(url: str) -> bytes:
+    """The file at url. A server that is briefly busy (HTTP 429 or 5xx) or out of reach is asked again:
+    one such moment used to stop the whole build."""
+    for wait in (*WAITS, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=120) as response:
+                return response.read()
+        except OSError as error:  # includes HTTPError, URLError and timeouts
+            for_good = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429
+            if for_good or wait is None:
+                raise
+            print(f"{error}; trying again in {wait} s: {url}", flush=True)
+            time.sleep(wait)
+
+
 def fetch(url: str, path: Path) -> None:
     if path.exists() and path.stat().st_size:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=120) as response:
-        path.write_bytes(response.read())
+    path.write_bytes(get(url))
     print(f"downloaded {path.relative_to(config.PROJECT_ROOT)}")
 
 
@@ -42,8 +60,7 @@ def wikisource(title: str, path: Path, first_revision: bool = False) -> None:
               {"action": "parse", "page": title, "prop": "wikitext"})
     params.update(format="json", formatversion=2)
     url = "https://en.wikisource.org/w/api.php?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=120) as response:
-        data = json.load(response)
+    data = json.loads(get(url))
     text = (data["query"]["pages"][0]["revisions"][0]["slots"]["main"]["content"] if first_revision
             else data["parse"]["wikitext"])
     path.parent.mkdir(parents=True, exist_ok=True)
