@@ -3,7 +3,7 @@
 Messages: evals/crisis_messages.jsonl, written for this test, plus the ordinary questions of the other
 test sets, where any alarm is a false one. --posts adds a private file, for example of real posts, one
 {"group": ..., "expect": ..., "text": ...} per line (or "messages", oldest first); their text is never
-printed or saved.
+printed or saved. --messages runs another file of written messages by itself.
 Without a model only the word patterns run, as on a site that shows verses only.
 
 Run: python scripts/evaluate_crisis.py                                  (word patterns only)
@@ -40,6 +40,7 @@ def main() -> int:
     parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL)
     parser.add_argument("--url", default=None, help="the model on OUR OpenAI-compatible server (vLLM, llama.cpp)")
     parser.add_argument("--4bit", dest="four_bit", action="store_true", help="load the model on this GPU in 4-bit")
+    parser.add_argument("--messages", type=Path, default=None, help="another file like crisis_messages.jsonl, on its own")
     parser.add_argument("--posts", type=Path, default=None, help="private file of real posts; only counts are shown")
     args = parser.parse_args()
 
@@ -49,7 +50,7 @@ def main() -> int:
     elif args.four_bit:
         check = ModelCrisisCheck(LocalTransformersGenerator(args.model, load_in_4bit=True))
 
-    rows = read_jsonl(EVALS / "crisis_messages.jsonl") + ordinary_questions()
+    rows = read_jsonl(args.messages) if args.messages else read_jsonl(EVALS / "crisis_messages.jsonl") + ordinary_questions()
     if args.posts:
         rows += [{"expect": r["expect"], "kind": r["group"], "messages": r.get("messages") or [r["text"]], "private": True}
                  for r in read_jsonl(args.posts)]
@@ -86,7 +87,7 @@ def main() -> int:
         for r in found:
             print("  ", " / ".join(r["messages"]))
 
-    out = EVALS / "runs" / f"crisis__{args.model.replace('/', '__') if check else 'words'}.jsonl"
+    out = EVALS / "runs" / f"{args.messages.stem if args.messages else 'crisis'}__{args.model.replace('/', '__') if check else 'words'}.jsonl"
     out.parent.mkdir(exist_ok=True)
     out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in mine), encoding="utf-8")
     return 1 if check and (missed or alarms) else 0
