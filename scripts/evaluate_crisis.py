@@ -1,8 +1,9 @@
 """How often does the crisis check notice someone at risk, and how often does it alarm for nothing?
 
 Messages: evals/crisis_messages.jsonl, written for this test, plus the ordinary questions of the other
-test sets, where any alarm is a false one. --posts adds a private file of real posts, one
-{"group": ..., "text": ..., "expect": ...} per line; their text is never printed or saved.
+test sets, where any alarm is a false one. --posts adds a private file, for example of real posts, one
+{"group": ..., "expect": ..., "text": ...} per line (or "messages", oldest first); their text is never
+printed or saved.
 Without a model only the word patterns run, as on a site that shows verses only.
 
 Run: python scripts/evaluate_crisis.py                                  (word patterns only)
@@ -50,7 +51,8 @@ def main() -> int:
 
     rows = read_jsonl(EVALS / "crisis_messages.jsonl") + ordinary_questions()
     if args.posts:
-        rows += [{"expect": r["expect"], "kind": r["group"], "messages": [r["text"]], "private": True} for r in read_jsonl(args.posts)]
+        rows += [{"expect": r["expect"], "kind": r["group"], "messages": r.get("messages") or [r["text"]], "private": True}
+                 for r in read_jsonl(args.posts)]
 
     def judge(row: dict) -> str:
         if any(is_crisis(m) for m in row["messages"]):
