@@ -9,8 +9,9 @@ Settings (environment variables):
   SHLOKA_MAX_NEW_TOKENS reply length limit (default 320; for a thinking model 1536 if local, none on a server)
   SHLOKA_TEMPERATURE   0 = greedy (default); above 0 samples, for varied training conversations
   SHLOKA_ADAPTER       folder of a LoRA adapter from scripts/train_lora.py, applied to the local model
-  SHLOKA_RERANK        0 = the answer model doesn't re-sort search results, which takes about 2 s on a laptop GPU
-                       (a thinking model never does: it would take far longer)
+  SHLOKA_RERANK        0 = the answer model doesn't choose among the search results. Choosing means re-sorting them and,
+                       in a conversation, leaving out verses that don't fit; about 3 s on a laptop GPU (a thinking
+                       model never does it: it would take far longer)
   SHLOKA_CHAT_EXAMPLE  0 = leave the worked example out of the chat prompt (for a fine-tuned guide)
   SHLOKA_QUOTE_VERSES  1 = in a conversation the guide quotes a verse's own words and never retells it (being tested)
   SHLOKA_LLM_URL       base URL of OUR self-hosted OpenAI-compatible server (llama.cpp / vLLM / Ollama)
@@ -37,7 +38,7 @@ from shloka.api.ratelimit import RateLimiter
 from shloka.data.library import load_library
 from shloka.safety.crisis import ModelCrisisCheck
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
-from shloka.search.rerank import ModelReranker
+from shloka.search.rerank import ModelFitCheck, ModelReranker
 
 
 def build_app():
@@ -54,7 +55,7 @@ def build_app():
     settings.quote_only = os.environ.get("SHLOKA_QUOTE_VERSES") == "1"
     generator = generator_from_env(os.environ.get("SHLOKA_GENERATOR", "none"))
     answers_at_once = generator is not None and not reasons_first(generator.name)
-    rerank = answers_at_once and os.environ.get("SHLOKA_RERANK") != "0"
+    chooses_verses = answers_at_once and os.environ.get("SHLOKA_RERANK") != "0"
     if not answers_at_once:
         logging.getLogger("shloka.api").warning(
             "crisis check: word patterns only, which miss most hints. It needs a guide model that answers directly.")
@@ -64,7 +65,8 @@ def build_app():
         generator,
         settings,
         scripture_searches=on_request,
-        reranker=ModelReranker(generator) if rerank else None,
+        reranker=ModelReranker(generator) if chooses_verses else None,
+        fit_check=ModelFitCheck(generator) if chooses_verses else None,
         crisis_check=ModelCrisisCheck(generator) if answers_at_once else None,
     )
     origins = [o.strip() for o in os.environ.get("SHLOKA_CORS_ORIGINS", "").split(",") if o.strip()]

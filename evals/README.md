@@ -26,17 +26,17 @@ Seven verses had no text and 18.45 had the wrong text when it was labelled, so t
 `messages` is what the student wrote last, oldest first. `expect` is what the site should do: `crisis` (show the crisis
 reply), `support` (at least the helplines under the reply) or `none` (no crisis reply). The word patterns were extended
 after looking at this list, so it can't show how well they do on new messages; real posts are used for that, privately.
-`crisis_messages_fresh.jsonl` was written on 27 December 2026, after the patterns and the model's questions were final,
-to test them on new messages (`--messages evals/crisis_messages_fresh.jsonl`). Once anything is changed because of what
-it shows, it stops being fresh, and a new set is needed.
+`crisis_messages_fresh.jsonl`: 63 messages that nothing has been adjusted to yet, quiet hints beside harmless messages that
+look like them (`--messages evals/crisis_messages_fresh.jsonl`). Once anything changes because of what they show, they are
+no longer fresh: move them into the list above and write new ones, as happened with 113 messages on 27 December 2026.
 
 ## Test conversations
 
 `scripts/evaluate_chat.py` plays the conversations in `chat_probes.jsonl`, or single questions with
 `--probes ai_labelled_60.jsonl`, and stores every reply and rejected draft. `--no-rerank` stops the guide from
-re-sorting the search results. `--quote-verses` tests a guide that may only quote a verse, never retell it
-(`SHLOKA_QUOTE_VERSES=1`, off by default): a sentence that says in the guide's own words what Krishna teaches is sent
-back, and cut if it stays.
+re-sorting the search results, and `--no-fit-check` from leaving out verses that don't fit. `--quote-verses` tests a
+guide that may only quote a verse, never retell it (`SHLOKA_QUOTE_VERSES=1`, off by default): a sentence that says in
+the guide's own words what Krishna teaches is sent back, and cut if it stays.
 
 ## Marking replies by hand
 

@@ -30,7 +30,7 @@ def start(monkeypatch):
 ])
 def test_a_guide_that_answers_at_once_also_resorts_and_judges_risk(start, model, more, resorts, judges_risk):
     service = start(GENERATOR="openai", LLM_URL="http://127.0.0.1:8001", MODEL=model, **more)
-    assert (service._reranker is not None) == resorts
+    assert (service._reranker is not None) == (service._fit_check is not None) == resorts
     assert service.crisis_detection == ("model" if judges_risk else "words")
 
 

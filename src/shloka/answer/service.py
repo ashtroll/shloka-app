@@ -55,6 +55,7 @@ NAMED_SCRIPTURE_VERSES = 3
 
 ScoredSearch = Callable[[str, int], list[tuple[str, float]]]
 Reranker = Callable[[str, list[dict], int], list[str]]  # search.rerank.ModelReranker
+FitCheck = Callable[[str, list[dict]], list[str]]       # search.rerank.ModelFitCheck
 CrisisCheck = Callable[[list[str]], str | None]         # safety.crisis.ModelCrisisCheck
 
 
@@ -121,16 +122,19 @@ class AnswerService:
     def __init__(self, records: list[dict], search: ScoredSearch, generator: Generator | None = None,
                  settings: AnswerSettings | None = None,
                  scripture_searches: dict[str, ScoredSearch] | None = None, reranker: Reranker | None = None,
+                 fit_check: FitCheck | None = None,
                  crisis_check: CrisisCheck | None = None):
         """search covers the scriptures searched by default; scripture_searches holds one search per
         scripture that is searched only when a message names it (scriptures.Scripture.searched_by_default).
         reranker: optional second step that picks the most helpful verses from the main search's results.
+        fit_check: in a conversation, leaves out verses that don't fit what the student said.
         crisis_check: the guide model's own judgement of risk, on top of the word patterns that always run."""
         self._records = {r["verse_id"]: r for r in records}
         self._order = [r["verse_id"] for r in records]
         self._main_search = search
         self._scripture_searches = scripture_searches or {}
         self._reranker = reranker
+        self._fit_check = fit_check
         self._crisis_check = crisis_check
         self._generator = generator
         self.settings = settings or AnswerSettings()
@@ -170,6 +174,16 @@ class AnswerService:
         named.sort(key=lambda h: -h[1])
         seen = {v for v, _ in named}
         return named + [h for h in hits if h[0] not in seen]
+
+    def _fitting(self, message: str, results: list[tuple[str, float]]) -> list[tuple[str, float]]:
+        """The search results without those the guide wouldn't use: a verse that doesn't fit gets bent."""
+        if self._fit_check is None or not results:
+            return results
+        cards = [self.verse_card(v) for v, _ in results]
+        kept = self._fit_check(message, [
+            {"verse_id": c["verse_id"], "speaker": c["speaker"], "scripture": c["scripture_title"],
+             "translation": c["translation"]["text"]} for c in cards if c["translation"]])
+        return [(v, s) for v, s in results if v in kept]
 
     @property
     def verse_ids(self) -> list[str]:
@@ -414,6 +428,7 @@ class AnswerService:
         loose = not results and topic is None
         if loose:
             results = [(v, s) for v, s in hits if s >= CHAT_LOOSE_MIN_SCORE][:CHAT_LOOSE_VERSES]
+        results = self._fitting(query, results[:CHAT_NEW_VERSES])
 
         chosen: dict[str, float | None] = {}
         # A verse the student names ("my family says Gita 4.13 ...") is the one to talk about.
@@ -426,7 +441,7 @@ class AnswerService:
             for v in topic.verses:
                 if v in self._records and (not (risk == SUPPORT and gentle) or self._is_gentle(v)):
                     chosen.setdefault(v, None)
-        for v, s in results[:CHAT_NEW_VERSES]:
+        for v, s in results:
             chosen.setdefault(v, s)
         # Keep the verses the guide is already discussing, so it can build on them.
         last_guide = next((t["content"] for t in reversed(history) if t["role"] == "guide"), "")

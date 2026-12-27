@@ -16,6 +16,10 @@ from tests.test_chat import ScriptedModel, svc, user
     ("i'm so stressed about marks", "I hear you\u2014your body feels heavy, your mind is spinning, and you can't focus."),
     ("Isn't violence fine when someone wrongs you?", "What would you say to your neighbour if you could speak without wanting to see him hurt?"),
     ("How do I control my anger?", "What do you need to feel safe when your driveway is blocked?"),
+    ("How do I control my anger?", "You're not angry because he parked there, you're angry because desire has taken root."),
+    ("I'm 44 with two kids and I feel like I'm nobody.", "You're a man with two children, with strength and heart."),
+    ("I drank again. Is all that effort wasted now?", "The verses you shared are from the Chandogya Upanishad, not the Bhagavad Gita."),
+    ("I drank again. Is all that effort wasted now?", "Since no Gita verse was provided that speaks to this, I cannot teach from one."),
 ])
 def test_borrowed_details_are_found(student, sentence):
     found = invented_details(f"That sounds hard. {sentence} What happened today?", student)
@@ -28,6 +32,9 @@ def test_borrowed_details_are_found(student, sentence):
     ("I'm scared all the time", "Arjuna's limbs failed him and his mouth went dry [BG1.29]. Even he was afraid."),
     ("I'm scared all the time", 'Arjuna says, "My limbs are weakened, my mouth gets parched, my body trembles" [BG1.29]. You are not alone in fear.'),
     ("My father died", "I hear how heavy your heart is right now."),
+    ("I'm a mother of two and always tired", "You're a mother who gives a lot."),
+    ("What does the verse I sent you mean?", "The verse you sent is about work without attachment."),
+    ("I feel lost", "You're a person who cares, and that is worth something."),
     ("How can I work hard?", "It might mean not letting praise or failure shake your focus."),
     ("I drink every night", "The work isn't in staying dry, but in learning what brings you peace."),
 ])

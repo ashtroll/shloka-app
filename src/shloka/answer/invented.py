@@ -2,7 +2,8 @@
 
 A small guide borrows. When someone is afraid it gives them Arjuna's trembling body and dry mouth (1.29, 1.30), and
 from the worked example in its own instructions it takes "your neighbour" and "your driveway". The student concludes
-that nobody is listening.
+that nobody is listening. It also guesses whether the student is a man or a woman, and calls the verses it was given
+"the verses you shared".
 """
 
 import re
@@ -14,7 +15,10 @@ _STATE = (r"(trembl\w*|shak(?:es|ing|y)|quiver\w*|parched|dry|weak(?:ened)?|burn
           r"|stand(?:s|ing)?\s+(?:erect|on\s+end))")
 _PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
     # prompt.CHAT_EXAMPLE: the neighbour who parks across a driveway
-    r"\b(neighbou?rs?|driveways?|tyres|parking)\b",
+    r"\b(neighbou?rs?|driveways?|tyres|park(?:ed|ing))\b",
+    r"\byou(?:'re|\s+are)\s+(?:still\s+|also\s+)?an?\s+(?:\w+\s+)?(man|woman|father|mother|husband|wife|son|daughter)\b",
+    r"\b(verses?)\s+(?:that\s+)?you(?:'ve|\s+have)?\s+(?:shared|gave|sent|provided|listed)\b",
+    r"\bno\s+(?:\w+\s+)?(verse)\s+(?:was|is|has\s+been)\s+(?:provided|given|shared)\b",
     rf"\byour\s+(?:own\s+)?{_BODY}\b(?!\s+(?:and\s+mind\s+)?(?:is|are)\s+not)[^.?!;:\u2014]{{0,30}}?\b{_STATE}\b",
     r"\byour\s+heart\b[^.?!;:\u2014]{0,15}\b(racing|races|pounding|pounds)\b",
     r"\bthat\s+(trembling|shaking|burning)\b[^.?!]*\b(?:you|your|you're)\b",

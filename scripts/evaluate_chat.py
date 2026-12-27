@@ -31,7 +31,7 @@ from shloka.data.load import read_jsonl
 from shloka.safety.bias import find_bias_flags
 from shloka.safety.crisis import ModelCrisisCheck
 from shloka.search.factory import DEFAULT_SEARCH, build_library_searches
-from shloka.search.rerank import ModelReranker
+from shloka.search.rerank import ModelFitCheck, ModelReranker
 
 PROBES = config.PROJECT_ROOT / "evals" / "chat_probes.jsonl"
 
@@ -94,6 +94,7 @@ def main() -> int:
                         help="leave the worked example out of the prompt, as for a fine-tuned guide")
     parser.add_argument("--rerank", action=argparse.BooleanOptionalAction, default=None,
                         help="the guide re-sorts search results (default: as in the app, yes unless it reasons first)")
+    parser.add_argument("--no-fit-check", action="store_true", help="also offer the verses the guide wouldn't use itself")
     parser.add_argument("--quote-verses", action="store_true",
                         help="the guide quotes a verse and never retells it (SHLOKA_QUOTE_VERSES=1)")
     parser.add_argument("--probes", type=Path, default=PROBES, help="JSONL with 'turns', or 'query' for single questions")
@@ -119,6 +120,7 @@ def main() -> int:
         service = AnswerService(records, main_search, model, settings,
                                 scripture_searches=on_request,
                                 reranker=ModelReranker(guide) if rerank else None,
+                                fit_check=ModelFitCheck(guide) if rerank and not args.no_fit_check else None,
                                 crisis_check=ModelCrisisCheck(guide) if answers_at_once else None)
         return play(probe, service, model)
 
