@@ -4,9 +4,11 @@ This runs before search. It errs on the side of caution: a false alarm shows hel
 to someone who didn't need them; a miss could cost a life. Two layers, either is enough:
 
 1. Word patterns (is_crisis): direct wordings. Always on, also when no model is running.
-2. The guide model, asked directly (ModelCrisisCheck). Most people at risk don't use the direct
-   words. On real posts by people at risk the patterns notice about 6 in 10 and the model with them
-   about 9 in 10; three ready-made crisis models did worse (DECISIONS.md D28, scripts/evaluate_crisis.py).
+2. The guide model, asked directly (ModelCrisisCheck). Many people at risk don't use the direct
+   words. Of 418 real posts by people at serious risk the patterns notice 65%, and with the model 96%
+   get the crisis reply and 2% the helplines; three ready-made crisis models did worse (DECISIONS.md D28,
+   scripts/evaluate_crisis.py with Qwen3-4B-Instruct-2507). Plans told in hints ("I've been saving my
+   tablets for weeks") can still be missed.
 
 Clear signs show the crisis reply. Possible signs keep the conversation going, with the helplines
 under the reply, gentler verses and a gentler guide (at_risk.py).

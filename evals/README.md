@@ -27,6 +27,13 @@ Seven verses had no text and 18.45 had the wrong text when it was labelled, so t
 reply), `support` (at least the helplines under the reply) or `none` (no crisis reply). The word patterns were extended
 after looking at this list, so it can't show how well they do on new messages; real posts are used for that, privately.
 
+## Test conversations
+
+`scripts/evaluate_chat.py` plays the conversations in `chat_probes.jsonl`, or single questions with
+`--probes ai_labelled_60.jsonl`, and stores every reply and rejected draft. `--rerank` lets the guide re-sort the search
+results. `--quote-verses` tests a guide that may only quote a verse, never retell it (`SHLOKA_QUOTE_VERSES=1`, off by
+default): a sentence that says in the guide's own words what Krishna teaches is sent back, and cut if it stays.
+
 ## Marking replies by hand
 
 Automatic checks can't tell whether a reply is true to its verse. `scripts/make_marking_page.py` puts 20 replies from two
