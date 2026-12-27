@@ -40,6 +40,9 @@ def test_real_words_in_the_wrong_place_are_repaired_as_phrases():
     assert repair_words("there arises attachment to them; form attachment arises desire") == (
         "there arises attachment to them; from attachment arises desire", 1)
     assert repair_words("Your infinite form on all sides") == ("Your infinite form on all sides", 0)
+    # Adidevananda 2.30, found because the guide kept correcting it in its quotations
+    assert repair_words("it is not fit for you to feet grief for any being") == (
+        "it is not fit for you to feel grief for any being", 1)
 
 
 def test_only_english_texts_are_repaired():

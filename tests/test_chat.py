@@ -3,7 +3,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from shloka.answer.citations import check_grounding, retold_verses, uncited_claims
+from shloka.answer.citations import (
+    check_grounding,
+    restore_addresses,
+    retold_verses,
+    uncited_claims,
+    without_retold_verses,
+)
 from shloka.answer.prompt import (
     CHAT_EXAMPLE,
     CHAT_EXAMPLE_QUOTING,
@@ -170,6 +176,65 @@ def test_a_guide_that_may_only_quote_is_told_so_and_asked_again():
     assert result["reply_status"] == "ok" and result["reply"].startswith("Your part")
     assert "copy the verse's own words" in model.calls[0][0]["content"]
     assert "retells a verse instead of quoting it" in model.calls[1][-1]["content"]
+
+
+def test_sentences_that_retell_are_cut_with_what_leans_on_them():
+    reply = ("Cravings are hard to carry.\n\nKrishna says craving is an enemy that grows [BG3.37]. That means it never "
+             "ends. Be kind to yourself tonight.\n\nWhat helps you wait?")
+    assert without_retold_verses(reply, VERSES) == (
+        "Cravings are hard to carry.\n\nBe kind to yourself tonight.\n\nWhat helps you wait?")
+    quoting = 'He is angry. Krishna says, "From anger there comes delusion" [BG2.63]. That is a warning.'
+    assert without_retold_verses(quoting, VERSES) == quoting
+
+
+def test_a_reply_that_keeps_retelling_is_shown_without_those_sentences():
+    kept = ("You prepared for months and it is hard to wait now. For you, that might mean doing one small, useful thing "
+            "today and leaving the rest for tomorrow. What could that one thing be?")
+    result = svc(ScriptedModel("Krishna says the result is never yours [BG2.47]. " + kept), quote_only=True).chat(
+        [user("I worry about my exam results")])
+    assert (result["reply_status"], result["reply"]) == ("ok", kept)
+    # Nothing is shown when too little is left.
+    result = svc(ScriptedModel("Krishna says the result is never yours [BG2.47]. What now?"), quote_only=True).chat(
+        [user("I worry about my exam results")])
+    assert (result["reply_status"], result["reply"]) == ("withheld", None)
+
+
+ON_THE_MIND = {
+    "BG6.34": ["For the mind is fickle, O Krsna, impetuous, powerful and stubborn. I think restraint of it is difficult."],
+    "BG6.35": ["The mind is hard to subdue, no doubt, O mighty-armed one, but, O son of Kunti, by practice it can be controlled."],
+}
+
+
+@pytest.mark.parametrize("written, shown", [
+    ('Arjuna calls it "fickle, impetuous, powerful and stubborn" [BG6.34].',
+     'Arjuna calls it "fickle, O Krsna, impetuous, powerful and stubborn" [BG6.34].'),
+    ('"The mind is hard to subdue, no doubt, O mighty-armed one, but by practice it can be controlled." [BG6.35]',
+     '"The mind is hard to subdue, no doubt, O mighty-armed one, but, O son of Kunti, by practice it can be controlled." [BG6.35]'),
+    # Any other difference is not repaired, so the check still finds it.
+    ('"For the mind is fickle, impetuous, powerful and gentle" [BG6.34]',) * 2,
+    ('"For the mind is fickle, powerful and stubborn" [BG6.34]',) * 2,
+])
+def test_an_address_left_out_of_a_quotation_is_put_back(written, shown):
+    assert restore_addresses(written, ON_THE_MIND) == shown
+
+
+@pytest.mark.parametrize("sentence", [
+    "The idea that some castes are lower because of birth is not supported by what the Gita teaches.",
+    "That comes from a misunderstanding of what the verses say, not from the Gita's actual teaching.",
+    "Ranking people by birth isn't what Krishna says.",
+    "You're asking a deep question about what the Gita says and what it means.",
+])
+def test_denying_a_misreading_or_repeating_the_question_is_no_claim(sentence):
+    assert uncited_claims(sentence) == [] and retold_verses(sentence, VERSES) == []
+
+
+@pytest.mark.parametrize("sentence", [
+    "Do not worry, Krishna teaches that results are nothing.",
+    "It is not your fault, because the Gita says desire is born with us.",
+    "Asking for help is what Krishna teaches.",
+])
+def test_a_claim_beside_a_negation_still_needs_its_verse(sentence):
+    assert uncited_claims(sentence) == [sentence]
 
 
 def test_he_after_krishna_is_a_claim_that_needs_a_citation():

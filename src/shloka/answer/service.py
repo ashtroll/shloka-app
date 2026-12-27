@@ -12,7 +12,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from shloka.answer.guidance import Topic, detect_topic, guidance_instruction
-from shloka.answer.citations import check_grounding, cited_ids, normalize_citations
+from shloka.answer.citations import (
+    check_grounding,
+    cited_ids,
+    normalize_citations,
+    restore_addresses,
+    without_retold_verses,
+)
 from shloka.answer.generator import Generator
 from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
 from shloka.safety import at_risk
@@ -65,6 +71,8 @@ class AnswerSettings:
 GUIDANCE_MAX_VERSES = 5
 # After a rejected explanation, ask once more with the reasons; the checks apply again.
 EXPLANATION_RETRIES = 1
+# A guide that may only quote: if sentences that retell a verse are cut, this much must be left to show.
+MIN_WORDS_LEFT = 25
 # Conversation limits: the page sends the whole conversation each turn.
 MAX_CHAT_MESSAGES = 40
 # About 350 words. People in distress write long messages: one in six real posts is over 500 characters.
@@ -333,6 +341,7 @@ class AnswerService:
             return added
 
         problems: list[str] = []
+        drafts: list[str] = []
         text = ""
         for attempt in range(1 + EXPLANATION_RETRIES):
             if attempt:
@@ -341,7 +350,8 @@ class AnswerService:
                 messages = retry_messages(messages, text, problems, add_cited_verses(text),
                                           show_rejected=REPEAT_PROBLEM not in problems)
             try:
-                text = drop_cut_off_ending(normalize_citations(self._generator.generate(messages)))
+                text = restore_addresses(
+                    drop_cut_off_ending(normalize_citations(self._generator.generate(messages))), provided)
             except Exception:  # the model server being down must not break answers
                 log.exception("explanation generation failed")
                 return None, "error", ["generation failed"]
@@ -353,6 +363,13 @@ class AnswerService:
                         problems if LOG_REJECTED else [_without_quoted_words(p) for p in problems])
             if LOG_REJECTED:  # development only
                 log.warning("rejected text (attempt %d): %r", attempt + 1, text)
+            drafts.append(text)
+        if conversation and self.settings.quote_only:
+            # Rather than nothing: the last draft without the sentences that fail, if it still says enough.
+            for draft in reversed(drafts):
+                shorter = without_retold_verses(draft, provided)
+                if len(shorter.split()) >= MIN_WORDS_LEFT and not check(shorter):
+                    return shorter, "ok", []
         return None, "withheld", problems
 
     # --- conversation ---

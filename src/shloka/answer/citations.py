@@ -95,6 +95,37 @@ def _found(quote: str, source: str) -> bool:
     return False
 
 
+# "O son of Kunti,": whom the speaker addresses. Small models often leave this out of a quotation.
+_ADDRESS = re.compile(r"\bO\s[^,.;:!?\"”]{2,40}(?=[,.;:!?]|$)")
+
+
+def _with_addresses(quote: str, source: str) -> str | None:
+    """The source's own words for a quote that differs from it only in such addresses, or None."""
+    source = unicodedata.normalize("NFC", source)
+    left_out = [a.span() for a in _ADDRESS.finditer(source)]
+    words = [(m.start(), m.end(), _squash(m.group(0))) for m in re.finditer(r"\w+", source)
+             if not any(start <= m.start() < end for start, end in left_out)]
+    words = [w for w in words if w[2]]
+    wanted = _squash(_ADDRESS.sub(" ", quote)).split()
+    for i in range(len(words) - len(wanted) + 1 if wanted else 0):
+        if [w[2] for w in words[i:i + len(wanted)]] == wanted:
+            return source[words[i][0]:words[i + len(wanted) - 1][1]] + re.search(r"\W*$", quote).group(0)
+    return None
+
+
+def restore_addresses(answer: str, provided: dict[str, list[str]]) -> str:
+    """'"The mind is fickle, impetuous"' becomes '"The mind is fickle, O Krsna, impetuous"', the verse's exact words."""
+    sources = [t for texts in provided.values() for t in texts]
+
+    def repl(m: re.Match) -> str:
+        quote = m.group(1)
+        if len(quote.split()) < MIN_QUOTE_WORDS or any(quote_found(quote, s) for s in sources):
+            return m.group(0)
+        exact = next(filter(None, (_with_addresses(quote, s) for s in sources)), None)
+        return m.group(0).replace(quote, exact) if exact else m.group(0)
+    return QUOTE.sub(repl, answer)
+
+
 def cited_ids(answer: str) -> list[str]:
     return list(dict.fromkeys(CITATION.findall(answer)))
 
@@ -111,7 +142,12 @@ _SCRIPTURE_CLAIM = re.compile(
 # "Krishna teaches that results don't matter" still needs its citation.
 _DENIAL = re.compile(
     r"\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,2}?(?:say|says|said|teach|teaches|taught|tell|tells|mean|means|"
-    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b|\bnothing about\b|\bmisrepresent\w*|\bmisread\w*|\bmisus\w*|\btwist\w*",
+    r"claim|claims|call|calls|state|states)\b|\bnowhere\b|\bno verse\b|\bnothing about\b|\bmisrepresent\w*|\bmisread\w*|\bmisus\w*|\btwist\w*"
+    # "is not supported by what the Gita teaches", "isn't what Krishna says", "a misunderstanding of the verse"
+    r"|\b(?:not|never|\w+n't)\s+(?:(?:supported|backed)\s+by|from|in|what)\s+(?:what\s+)?(?:the\s+gita|krishna|the\s+verses?)\b"
+    r"|\bmisunderst\w*"
+    # "You're asking what the Gita says" repeats the question
+    r"|\bask\w*\b(?:(?!\b(?:is|was|are|were)\b)[^.?!]){0,40}\b(?:what|whether|if|how)\s+(?:the\s+gita|krishna|the\s+verses?|scripture)\b",
     re.IGNORECASE)
 # "He says..." right after a sentence about Krishna is the same claim with a pronoun.
 _PRONOUN_CLAIM = re.compile(
@@ -124,7 +160,8 @@ _ONLY_KRISHNA = re.compile(r"\b(?:krishna|kṛṣṇa)\b", re.IGNORECASE)
 _CONCLUSION = re.compile(r"^(?:so|thus|this means|that means|in other words)\b", re.IGNORECASE)
 _CITATION_DOT = re.compile(rf"\[{ID_PATTERN}\]")
 _MASKED_CITATION = re.compile(r"\[[A-Z]{2,3}\d+(?::\d+)*\]")
-_SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
+_SENTENCE = re.compile(r"[^.?!\n]+[.?!]?(?:\s*\[[A-Z]{2,3}\d+(?::\d+)*\])*")
+_TRAILING_CITATION = re.compile(r"([.?!])\s*((?:\[[A-Z]{2,3}\d+(?::\d+)*\]\s*)+)$")
 
 
 _FIRST_PERSON = re.compile(r"^(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|my)\b", re.IGNORECASE)
@@ -168,17 +205,23 @@ def _only_quotes_the_verse_just_cited(sentence: str, previous: str, provided: di
 _FULL_STOP_IN_QUOTE = re.compile(r"([.?!])([\"”])((?:\s*\[[A-Z]{2,3}\d+(?::\d+)*\])*)(?=\s+[A-Z\"“]|\s*(?:\n|$))")
 
 
-def _masked_sentences(answer: str, quotation_ends_sentence: bool = False) -> list[str]:
-    """The answer's sentences, with citations written [BG2:47]. A citation right after a sentence's full
-    stop belongs to that sentence, and a quotation is one unit even when it holds several sentences.
+def _sentence_spans(answer: str, quotation_ends_sentence: bool = False) -> list[tuple[int, int, str]]:
+    """The answer's sentences as (start, end, text), with citations written [BG2:47] in the text. A citation
+    right after a sentence's full stop belongs to that sentence, and a quotation is one unit even when it
+    holds several sentences.
     quotation_ends_sentence: a new sentence starts after a quotation that ends in a full stop."""
-    answer = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
-    masked = _CITATION_DOT.sub(lambda m: m.group(0).replace(".", ":"), answer)  # "[BG2.47]" must not split a sentence
+    # Every step keeps the length, so that positions still fit the answer.
+    masked = answer.replace("\u2019", "'").replace("\u2018", "'")  # "didn’t say" is a denial too
+    masked = _CITATION_DOT.sub(lambda m: m.group(0).replace(".", ":"), masked)  # "[BG2.47]" must not split a sentence
     if quotation_ends_sentence:
         masked = _FULL_STOP_IN_QUOTE.sub(r"\2\3\1", masked)
     masked = re.sub(r'(".*?"|“.*?”|\*[^*\n]+\*)', lambda m: re.sub(r"[.?!]", ",", m.group(0)), masked)
-    masked = re.sub(r"([.?!])\s*((?:\[[A-Z]{2,3}\d+(?::\d+)*\]\s*)+)", r" \2\1 ", masked)  # "x. [BG2.47]" -> "x [BG2.47]."
-    return [s.strip() for s in _SENTENCE.findall(masked) if s.strip()]
+    return [(m.start(), m.end(), _TRAILING_CITATION.sub(r" \2\1", m.group(0)).strip())  # "x. [BG2:47]" -> "x [BG2:47]."
+            for m in _SENTENCE.finditer(masked) if m.group(0).strip()]
+
+
+def _masked_sentences(answer: str, quotation_ends_sentence: bool = False) -> list[str]:
+    return [text for _, _, text in _sentence_spans(answer, quotation_ends_sentence)]
 
 
 def uncited_claims(answer: str, provided: dict[str, list[str]] | None = None) -> list[str]:
@@ -237,6 +280,23 @@ def retold_verses(answer: str, provided: dict[str, list[str]]) -> list[str]:
                 found.append(text)
         previous = text
     return found
+
+
+# "That means...", "So it...": a sentence that leans on the one before it.
+_LEANS_ON_PREVIOUS = re.compile(r"^(?:and|but|so|yet|that|this|these|those|it|its|he|his|they|in other words|for example)\b", re.IGNORECASE)
+
+
+def without_retold_verses(answer: str, provided: dict[str, list[str]]) -> str:
+    """The answer without the sentences retold_verses finds, and without those after them that lean on them."""
+    retold = set(retold_verses(answer, provided))
+    kept, position, cut = "", 0, False
+    for start, end, text in _sentence_spans(answer, quotation_ends_sentence=True):
+        between = answer[position:start]
+        cut = text in retold or (cut and "\n" not in between and _LEANS_ON_PREVIOUS.search(text) is not None)
+        kept += between + ("" if cut else answer[start:end])
+        position = end
+    paragraphs = [" ".join(p.split()) for p in re.split(r"\n\s*\n", kept + answer[position:])]
+    return "\n\n".join(p for p in paragraphs if re.search(r"\w", p))
 
 
 def check_grounding(answer: str, provided: dict[str, list[str]],

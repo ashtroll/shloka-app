@@ -69,11 +69,16 @@ TYPO_REPAIRS: dict[str, str] = {
     "wok": "work", "worlda": "world",
 }
 
-# Adidevananda 1.47, 2.62 and 11.52
+# Adidevananda 1.4, 1.32, 1.47, 2.30, 2.62, 6.35 and 11.52
 PHRASE_REPAIRS: dict[str, str] = {
     "threw aside his how and arrows": "threw aside his bow and arrows",
+    "for you to feet grief": "for you to feel grief",
     "form attachment arises desire": "from attachment arises desire",
     "It it very hard to behold": "It is very hard to behold",
+    "Yuyudhana,Virata": "Yuyudhana, Virata",
+    "enjoyment or even life ?": "enjoyment or even life?",
+    "Sanjaya said : Having": "Sanjaya said: Having",
+    "one, but , O son": "one, but, O son",
 }
 
 REPAIRS: dict[str, str] = {**QU_REPAIRS, **EB_REPAIRS, **TYPO_REPAIRS}
