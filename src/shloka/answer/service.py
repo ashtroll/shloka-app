@@ -15,11 +15,13 @@ from shloka.answer.guidance import Topic, detect_topic, guidance_instruction
 from shloka.answer.citations import (
     check_grounding,
     cited_ids,
+    leave_out,
     normalize_citations,
     restore_addresses,
-    without_retold_verses,
+    retold_verses,
 )
 from shloka.answer.generator import Generator
+from shloka.answer.invented import invented_details
 from shloka.answer.prompt import CHAT_EXAMPLE_VERSES, build_chat_messages, build_messages, retry_messages
 from shloka.safety import at_risk
 from shloka.safety.bias import find_bias_flags
@@ -71,7 +73,7 @@ class AnswerSettings:
 GUIDANCE_MAX_VERSES = 5
 # After a rejected explanation, ask once more with the reasons; the checks apply again.
 EXPLANATION_RETRIES = 1
-# A guide that may only quote: if sentences that retell a verse are cut, this much must be left to show.
+# If sentences are cut from a reply that failed twice, this much must be left to show.
 MIN_WORDS_LEFT = 25
 # Conversation limits: the page sends the whole conversation each turn.
 MAX_CHAT_MESSAGES = 40
@@ -228,19 +230,19 @@ class AnswerService:
 
     def _risk(self, messages: list[str]) -> tuple[str | None, bool]:
         """For what the student wrote last (oldest first): CRISIS, SUPPORT or None, and whether search
-        should be gentle, leaving out verses on death."""
+        should be gentle, leaving out verses on death. They wait until the student raises the subject: "I feel
+        completely alone" was offered 8.5, on leaving the body, though the model rightly saw no risk."""
         if any(is_crisis(m) for m in messages):
             return CRISIS, True
-        risk = None
-        if self._crisis_check:
-            try:
-                risk = self._crisis_check(messages)
-                return risk, risk == SUPPORT
-            except Exception:  # the model server being down must not stop the reply; the word patterns have run
-                log.exception("the model's crisis check failed; helplines are shown to everyone until it works")
-                risk = SUPPORT
-        # Without the model's judgement hints go unnoticed, so verses on death wait until the student raises it.
-        return risk, not any(at_risk.raises_death(m) for m in messages)
+        gentle = not any(at_risk.raises_death(m) for m in messages)
+        if self._crisis_check is None:
+            return None, gentle
+        try:
+            risk = self._crisis_check(messages)
+        except Exception:  # the model server being down must not stop the reply; the word patterns have run
+            log.exception("the model's crisis check failed; helplines are shown to everyone until it works")
+            return SUPPORT, gentle
+        return risk, gentle or risk == SUPPORT
 
     @staticmethod
     def _instruction(topic: Topic | None, risk: str | None) -> str | None:
@@ -326,6 +328,8 @@ class AnswerService:
                 problems.append(REPEAT_PROBLEM)
             problems += [f"presents a harmful habit as fine ({m!r}); restraint means turning away from it"
                          for m in condoned_habits(text)]
+            problems += [f"tells the student something they never said; speak only of what they wrote: {s[:60]!r}"
+                         for s in invented_details(text, question)]
             return problems + [f"bias: {f['rule']} ({f['match']!r})" for f in find_bias_flags(text, question)]
 
         def add_cited_verses(text: str) -> list[dict]:
@@ -364,10 +368,13 @@ class AnswerService:
             if LOG_REJECTED:  # development only
                 log.warning("rejected text (attempt %d): %r", attempt + 1, text)
             drafts.append(text)
-        if conversation and self.settings.quote_only:
+        if conversation:
             # Rather than nothing: the last draft without the sentences that fail, if it still says enough.
             for draft in reversed(drafts):
-                shorter = without_retold_verses(draft, provided)
+                failing = invented_details(draft, question)
+                if self.settings.quote_only:
+                    failing += retold_verses(draft, provided)
+                shorter = leave_out(draft, failing)
                 if len(shorter.split()) >= MIN_WORDS_LEFT and not check(shorter):
                     return shorter, "ok", []
         return None, "withheld", problems

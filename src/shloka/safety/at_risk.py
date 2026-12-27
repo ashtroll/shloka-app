@@ -3,8 +3,8 @@
 Search finds verses that share a message's words or mood. For "nobody would even notice if I was gone" its first
 result was 8.5: whoever leaves the body thinking of Krishna reaches him. To someone at risk that can read as
 permission, so verses on death, killing or leaving the body are not offered to them, and neither is the Gita's
-portrait of demoniac people (16.4-16.20), found for "I hate myself". Nothing is hidden from a student who asks
-about death, the soul or the battle.
+portrait of demoniac people (16.4-16.20), found for "I hate myself". Since no check sees every sign, nobody is
+offered these verses unasked. Nothing is hidden from a student who asks about death, the soul, the battle or evil.
 """
 
 import re
@@ -17,7 +17,8 @@ _DEATH = (
 _VERSE_ON_DEATH = re.compile(rf"\b(?:{_DEATH})\b", re.IGNORECASE)
 _RAISES_DEATH = re.compile(
     rf"\b(?:{_DEATH}|souls?|atman|immortal\w*|eternal|reborn|rebirth|reincarnat\w*|after\s?life|next\s+life|past\s+li(?:fe|ves)"
-    r"|wars?|battle\w*|fight\w*|violen\w*|warriors?|grie\w*|funeral|passed\s+away|maut|mrityu)\b|मौत|मृत्यु", re.IGNORECASE)
+    r"|wars?|battle\w*|fight\w*|violen\w*|warriors?|grie\w*|funeral|passed\s+away|maut|mrityu"
+    r"|demon\w*|asur\w*|evil|wicked\w*)\b|मौत|मृत्यु", re.IGNORECASE)
 
 _DEMONIAC = {f"BG16.{n}" for n in range(4, 21)}
 # These use such a word harmlessly: "slay desire" (3.41, 3.43) and "My devotee never perishes" (9.31).
@@ -33,7 +34,7 @@ INSTRUCTION = (
 
 
 def raises_death(message: str) -> bool:
-    """True if a student's message itself speaks of death, the soul, grief or battle."""
+    """True if a student's message itself speaks of death, the soul, grief, battle or evil."""
     return _RAISES_DEATH.search(message) is not None
 
 

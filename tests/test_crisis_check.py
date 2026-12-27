@@ -137,12 +137,15 @@ def offered(risk, message, checked=True, model=None):
 
 def test_verses_on_death_are_kept_away_from_someone_who_may_be_at_risk():
     assert offered(SUPPORT, HINT) == {"BG2.47"}
-    assert offered(None, HINT) == {"BG8.5", "BG16.18", "BG2.47"}, "the model saw no risk: nothing is left out"
+    assert offered(SUPPORT, "Would it be better to die? I can't carry this.") == {"BG2.47"}
 
 
-def test_without_a_model_verses_on_death_wait_until_the_student_raises_it():
-    assert offered(None, HINT, checked=False) == {"BG2.47"}
-    assert "BG8.5" in offered(None, "What happens to the soul after we die?", checked=False)
+@pytest.mark.parametrize("checked", [True, False])
+def test_verses_on_death_wait_until_the_student_raises_it(checked):
+    """Also when the model sees no risk: "I feel completely alone" was offered 8.5 (audit of 2026-12-27)."""
+    assert offered(None, "I feel completely alone", checked) == {"BG2.47"}
+    assert offered(None, "What happens to the soul after we die?", checked) == {"BG8.5", "BG16.18", "BG2.47"}
+    assert "BG16.18" in offered(None, "What does the Gita say about demoniac people?", checked)
 
 
 def test_a_verse_the_student_names_is_always_given():

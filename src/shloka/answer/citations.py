@@ -224,6 +224,11 @@ def _masked_sentences(answer: str, quotation_ends_sentence: bool = False) -> lis
     return [text for _, _, text in _sentence_spans(answer, quotation_ends_sentence)]
 
 
+def sentences(answer: str) -> list[str]:
+    """The answer's sentences, in the form leave_out takes."""
+    return _masked_sentences(answer, quotation_ends_sentence=True)
+
+
 def uncited_claims(answer: str, provided: dict[str, list[str]] | None = None) -> list[str]:
     """Sentences that say what Krishna or the Gita teaches but carry no [BGx.y] citation.
     provided: as in check_grounding."""
@@ -286,13 +291,13 @@ def retold_verses(answer: str, provided: dict[str, list[str]]) -> list[str]:
 _LEANS_ON_PREVIOUS = re.compile(r"^(?:and|but|so|yet|that|this|these|those|it|its|he|his|they|in other words|for example)\b", re.IGNORECASE)
 
 
-def without_retold_verses(answer: str, provided: dict[str, list[str]]) -> str:
-    """The answer without the sentences retold_verses finds, and without those after them that lean on them."""
-    retold = set(retold_verses(answer, provided))
+def leave_out(answer: str, unwanted: list[str]) -> str:
+    """The answer without these sentences, and without those after them that lean on them."""
+    unwanted = set(unwanted)
     kept, position, cut = "", 0, False
     for start, end, text in _sentence_spans(answer, quotation_ends_sentence=True):
         between = answer[position:start]
-        cut = text in retold or (cut and "\n" not in between and _LEANS_ON_PREVIOUS.search(text) is not None)
+        cut = text in unwanted or (cut and "\n" not in between and _LEANS_ON_PREVIOUS.search(text) is not None)
         kept += between + ("" if cut else answer[start:end])
         position = end
     paragraphs = [" ".join(p.split()) for p in re.split(r"\n\s*\n", kept + answer[position:])]

@@ -5,10 +5,10 @@ from fastapi.testclient import TestClient
 
 from shloka.answer.citations import (
     check_grounding,
+    leave_out,
     restore_addresses,
     retold_verses,
     uncited_claims,
-    without_retold_verses,
 )
 from shloka.answer.prompt import (
     CHAT_EXAMPLE,
@@ -181,10 +181,10 @@ def test_a_guide_that_may_only_quote_is_told_so_and_asked_again():
 def test_sentences_that_retell_are_cut_with_what_leans_on_them():
     reply = ("Cravings are hard to carry.\n\nKrishna says craving is an enemy that grows [BG3.37]. That means it never "
              "ends. Be kind to yourself tonight.\n\nWhat helps you wait?")
-    assert without_retold_verses(reply, VERSES) == (
+    assert leave_out(reply, retold_verses(reply, VERSES)) == (
         "Cravings are hard to carry.\n\nBe kind to yourself tonight.\n\nWhat helps you wait?")
     quoting = 'He is angry. Krishna says, "From anger there comes delusion" [BG2.63]. That is a warning.'
-    assert without_retold_verses(quoting, VERSES) == quoting
+    assert leave_out(quoting, retold_verses(quoting, VERSES)) == quoting
 
 
 def test_a_reply_that_keeps_retelling_is_shown_without_those_sentences():
