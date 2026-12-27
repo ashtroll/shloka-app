@@ -230,12 +230,14 @@ function guideMessage(answer, { showTopic, showSupport, isLatest }) {
   if (answer.reply_status === "ok") {
     body.append(replyTextNode(answer.reply));
     shown = answer.verses.filter((v) => v.cited);
+  } else if (!shown.length) {
+    body.append(el("p", { class: "status", text: answer.reply_status === "disabled"
+      ? "I couldn't find a verse that speaks closely to this. Could you tell me a little more?"
+      : "I couldn't write a good reply to this just now. Could you say it in other words?" }));
   } else if (answer.reply_status === "withheld") {
     body.append(el("p", { class: "status", text: "My reply didn't pass our accuracy checks, so here are the verses I was working from." }));
   } else if (answer.reply_status === "error") {
     body.append(el("p", { class: "status", text: "I couldn't write a reply just now. Here are the verses that fit what you wrote." }));
-  } else if (!shown.length) {
-    body.append(el("p", { class: "status", text: "I couldn't find a verse that speaks closely to this. Could you tell me a little more?" }));
   } else {
     body.append(el("p", { class: "status", text: "Here are verses that speak to this." }));
   }
