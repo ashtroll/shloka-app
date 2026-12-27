@@ -189,6 +189,8 @@ _OWN_QUESTION = re.compile(r"^(?:(?:what|how|why|when|where|who)\s+)?(?:am|do|di
 # 'What would you say to someone who says, "We've always done it this way"?': the words before the quotation.
 _IMAGINED_SPEAKER = re.compile(r"\b(?:someone|somebody|anyone|a person|a friend|people)\s+(?:who|that)\s+(?:says?|said|tells you)"
                                r"\s*[,:]?\s*$", re.IGNORECASE)
+# 'When you feel anger rising, ask: *What do you want to protect?*'
+_ASKED = re.compile(r"\bask(?:s|ed|ing)?\b[^.?!]*$", re.IGNORECASE)
 _SCRIPTURE_WORDS = re.compile(rf"\[{ID_PATTERN}\]|\b(?:krishna|kṛṣṇa|gita|lord|verse|scripture|arjuna|upanishads?|"
                               r"ramayana|rama|sita|patanjali|sutras?|yama|nachiketa|mahabharata|bhishma|vidura)\b", re.IGNORECASE)
 
@@ -198,8 +200,9 @@ def _self_talk(answer: str, match: re.Match) -> bool:
     verse and no scripture, are what the student or someone else might say, not a quotation."""
     quote = match.group(1).strip()
     start = max(answer.rfind(c, 0, match.start()) for c in ".!?\n") + 1
-    if not (_FIRST_PERSON.search(quote) or _OWN_QUESTION.search(quote)
-            or _IMAGINED_SPEAKER.search(answer[start:match.start()])):
+    before = answer[start:match.start()]
+    if not (_FIRST_PERSON.search(quote) or _OWN_QUESTION.search(quote) or _IMAGINED_SPEAKER.search(before)
+            or (quote.endswith("?") and _ASKED.search(before))):
         return False
     ends = [i for i in (answer.find(c, match.end()) for c in ".!?\n") if i != -1]
     sentence = answer[start:min(ends) if ends else len(answer)].replace(match.group(0), " ")

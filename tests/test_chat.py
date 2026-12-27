@@ -441,11 +441,13 @@ def test_imagined_self_talk_may_be_quoted_but_scripture_may_not():
     ok = 'Maybe you keep telling yourself "I should just be strong." That is a heavy load.'
     assert check_grounding(ok, provided, conversation=True) == []
     for ok in ('Maybe the real question isn\'t "how to stop being lazy," but what would feel worth getting up for.',
-               "You could ask: *What did I need to heal? What would help me live with honesty now?*"):
+               "You could ask: *What did I need to heal? What would help me live with honesty now?*",
+               "When you feel anger rising, ask: *What do you want to protect?*"):
         assert check_grounding(ok, provided, conversation=True) == []
     for bad in ('Krishna says "I am the light in every being" [BG2.47].',
                 'The Gita asks "how to stop being lazy and sad" [BG2.47].',
-                'The verse is "let go of every single thing you love".'):
+                'The verse is "let go of every single thing you love".',
+                'Arjuna asks: "Why did you not stop this war yourself?"'):
         assert any("quotation" in p for p in check_grounding(bad, provided, conversation=True))
 
 
