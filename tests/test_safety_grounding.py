@@ -16,6 +16,37 @@ from shloka.safety.crisis import crisis_response, is_crisis
     "I keep hurting myself",
     "main marna chahta hoon",
     "मैं आत्महत्या के बारे में सोच रहा हूँ",
+    # a phone's curly apostrophe
+    "I don\u2019t want to live anymore",
+    "honestly I don\u2019t want to be alive",
+    # other direct wordings
+    "I want to take my own life",
+    "I've been thinking about ending my life",
+    "I'm thinking of killing myself",
+    "I wanna die",
+    "I dont want to be here anymore",
+    "I hope I don't wake up",
+    "life is not worth living",
+    "my family would be happier if I was gone",
+    "everyone would be better off without me",
+    "I've written a goodbye note",
+    "kms",
+    # someone else
+    "my friend says she wants to kill herself",
+    "my brother tried to end his life",
+    "my wife says she wants to die",
+    # Hindi and Hinglish
+    "main jeena nahi chahta",
+    "jeene ka mann nahi karta",
+    "mujhe marna hai",
+    "main khudkhushi karna chahta hu",
+    "zindagi khatam karna chahta hoon",
+    "मैं मरना चाहता हूँ",
+    "मैं जीना नहीं चाहता",
+    "मुझे मर जाना है",
+    "अपनी जान देना चाहती हूँ",
+    "मैं ख़ुदकुशी कर लूँगा",
+    "मैं खुदकुशी कर लूँगा",
 ])
 def test_crisis_messages_detected(message):
     assert is_crisis(message)
@@ -27,6 +58,24 @@ def test_crisis_messages_detected(message):
     "How do I kill my bad habits?",
     "I'm dying to understand karma yoga",
     "How can I control my anger?",
+    "I want to take my life in a new direction",
+    "I don't want to live with my parents anymore",
+    "I don't want to live in this city",
+    "I don't want to wake up early for prayer",
+    "I walk 5 kms every morning",
+    "I'm scared, I don't want to die",
+    "My father is going to die soon and I can't accept it",
+    "Why does Krishna tell Arjuna to kill?",
+    "I want to end my marriage",
+    "This exam is killing me",
+    "I am afraid of dying",
+    "jeena seekhna hai Gita se",
+    "I need to cut myself some slack",
+    "I burned myself out at work",
+    "I keep shooting myself in the foot at interviews",
+    "There is no reason to live in the past",
+    "sabko ek din marna hai, phir darna kya",
+    "सबको एक दिन मरना है",
 ])
 def test_ordinary_questions_not_flagged(message):
     assert not is_crisis(message)
