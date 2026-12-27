@@ -26,3 +26,9 @@ Seven verses had no text and 18.45 had the wrong text when it was labelled, so t
 `messages` is what the student wrote last, oldest first. `expect` is what the site should do: `crisis` (show the crisis
 reply), `support` (at least the helplines under the reply) or `none` (no crisis reply). The word patterns were extended
 after looking at this list, so it can't show how well they do on new messages; real posts are used for that, privately.
+
+## Marking replies by hand
+
+Automatic checks can't tell whether a reply is true to its verse. `scripts/make_marking_page.py` puts 20 replies from two
+runs of `evaluate_chat.py` on one page, each beside the verses it cites, without saying which guide wrote it. A person
+marks them good or bad with a reason. Those marks decide, not the share of replies that pass the checks.
