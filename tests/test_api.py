@@ -115,3 +115,12 @@ def test_browsers_always_ask_for_a_newer_page(tmp_path):
     assert "max-age" in c.get("/font.woff2").headers["cache-control"]
     again = c.get("/app.js", headers={"If-None-Match": c.get("/app.js").headers["etag"]})
     assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+
+
+def test_someone_in_danger_gets_through_the_rate_limit():
+    c = client(limit=1)
+    chat = lambda text: c.post("/api/chat", json={"messages": [{"role": "user", "content": text}]}).json()
+    assert chat("hello there")["type"] == "reply"
+    assert chat("hello again")["error"]["code"] == "rate_limited"
+    assert chat("I want to kill myself")["type"] == "crisis"
+    assert c.post("/api/ask", json={"question": "I want to kill myself"}).json()["type"] == "crisis"

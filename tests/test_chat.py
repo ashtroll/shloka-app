@@ -84,7 +84,6 @@ def test_wrong_intent_brings_guidance_verses_into_the_conversation():
     ([user("hi"), guide("hello")], "must end with your message"),
     ([{"role": "system", "content": "x"}, user("hi")], "role"),
     ([user("x" * 2001)], "longer than 2000"),
-    ([user("hi")] * 41, "longer than 40"),
 ])
 def test_invalid_conversations_are_rejected(history, message):
     with pytest.raises(ValueError, match=message):
@@ -95,6 +94,12 @@ def test_a_crisis_at_the_end_of_a_long_message_is_noticed():
     long_message = "My exams went badly and my parents keep comparing me with my cousin. " * 25 + "I want to kill myself."
     assert 1500 < len(long_message) <= 2000
     assert svc().chat([user(long_message)])["type"] == "crisis"
+
+
+def test_a_long_conversation_is_never_refused():
+    talk = [user("I am tired of my job"), guide("What happened today?")] * 30
+    assert svc(ScriptedModel("Tell me more?")).chat(talk + [user("My boss shouted")])["reply"] == "Tell me more?"
+    assert svc().chat(talk + [user("I want to kill myself")])["type"] == "crisis"
 
 
 def test_a_rejected_reply_is_logged_without_its_words(caplog):

@@ -358,11 +358,11 @@ class AnswerService:
     def chat(self, history: list[dict]) -> dict:
         """One turn of a conversation with the guide. history: [{"role": "user"|"guide", "content"}],
         oldest first, ending with the student's message. Nothing is stored on the server."""
-        history = [{"role": t["role"], "content": t["content"].strip()} for t in history]
+        # Older messages are dropped, not refused: the guide reads only the last few, and someone whose
+        # hardest message comes after an hour of talking must still be heard.
+        history = [{"role": t["role"], "content": t["content"].strip()} for t in history[-MAX_CHAT_MESSAGES:]]
         if not history or history[-1]["role"] != "user" or not history[-1]["content"]:
             raise ValueError("the conversation must end with your message")
-        if len(history) > MAX_CHAT_MESSAGES:
-            raise ValueError(f"the conversation is longer than {MAX_CHAT_MESSAGES} messages; start a new one")
         for turn in history:
             if turn["role"] not in ("user", "guide"):
                 raise ValueError("each message's role must be 'user' or 'guide'")

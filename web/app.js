@@ -109,7 +109,9 @@ function contactNode(contact, tag = "dd") {
 // --- API ---
 
 async function api(path, options) {
-  const response = await fetch(path, options);
+  const response = await fetch(path, options).catch(() => {
+    throw new Error("I can't reach your guide. Check your connection, then try again.");
+  });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const code = body?.error?.code;
@@ -134,7 +136,7 @@ function historyForApi() {
     if (t.role === "user") history.push({ role: "user", content: t.content });
     else if (t.role === "guide" && t.view.type === "reply" && t.view.reply) history.push({ role: "guide", content: t.view.reply });
   }
-  return history;
+  return history.slice(-40);  // the guide reads only the latest messages
 }
 
 // --- message rendering ---
@@ -264,7 +266,11 @@ function render() {
   const lastSupport = turns.findLastIndex((t) => t.role === "guide" && t.view.support);  // shown once, not under every reply
   turns.forEach((t, i) => {
     if (t.role === "user") { nodes.push(userMessage(t.content)); return; }
-    if (t.role === "error") { nodes.push(el("li", { class: "msg" }, el("p", { class: "error", role: "alert", text: t.content }))); return; }
+    if (t.role === "error") {  // nobody read the message, so it may have been a call for help
+      nodes.push(el("li", { class: "msg" }, el("p", { class: "error", role: "alert", text: t.content }),
+        contactNode("In danger? Don't wait for this page. Call 112 (India, Ireland), 911 (US, Canada), 999 (UK) or 000 (Australia).", "p")));
+      return;
+    }
     const current = t.view.guidance?.topic ?? null;
     nodes.push(guideMessage(t.view, {
       showTopic: current !== null && current !== topic, showSupport: i === lastSupport, isLatest: i === lastGuide,

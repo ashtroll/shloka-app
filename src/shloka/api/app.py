@@ -23,6 +23,7 @@ from shloka.api.daily import DAILY_VERSES
 from shloka.api.feedback import FeedbackLog, FeedbackRequest
 from shloka.api.ratelimit import RateLimiter
 from shloka.api.topics import TOPICS_BY_SLUG, render_sitemap, render_topic, render_topic_index
+from shloka.safety.crisis import is_crisis
 
 log = logging.getLogger("shloka.api")
 
@@ -105,10 +106,15 @@ def create_app(
             "crisis_check": service.crisis_detection,
         }
 
+    def too_many(request: Request, message: str) -> bool:
+        """The visitor is over the limit. Someone who says they are in danger always gets through:
+        that reply is a fixed page, so it costs nothing."""
+        client = request.client.host if request.client else "unknown"
+        return not limiter.allow(client) and not is_crisis(message)
+
     @app.post("/api/ask")
     def ask(body: AskRequest, request: Request):
-        client = request.client.host if request.client else "unknown"
-        if not limiter.allow(client):
+        if too_many(request, body.question):
             return _error(429, "rate_limited", "too many questions; please wait a minute")
         started = time.perf_counter()
         try:
@@ -122,8 +128,7 @@ def create_app(
 
     @app.post("/api/chat")
     def chat(body: ChatRequest, request: Request):
-        client = request.client.host if request.client else "unknown"
-        if not limiter.allow(client):
+        if too_many(request, body.messages[-1].content if body.messages else ""):
             return _error(429, "rate_limited", "too many messages; please wait a minute")
         started = time.perf_counter()
         try:

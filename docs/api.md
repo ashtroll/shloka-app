@@ -93,7 +93,7 @@ One turn of a conversation with the guide. The client keeps the conversation and
 each time; the server stores nothing and never logs the text.
 
 Request: `{"messages": [{"role": "user", "content": "..."}, {"role": "guide", "content": "..."}, ...]}`,
-oldest first, ending with the student's message. At most 40 messages; a student message is at most
+oldest first, ending with the student's message. Only the latest 40 messages are read; a student message is at most
 2000 characters; a longer guide message than 2000 is shortened. Send back the guide's `reply` text as `role: "guide"`;
 leave out turns that had no reply.
 
