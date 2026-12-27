@@ -12,8 +12,9 @@ intact elsewhere in the corpus. Every entry was reviewed by hand.
 3. Single typing errors in the translations the site shows.
 
 Found by looking up every word of the translations in a large English vocabulary; each entry was
-checked in its sentence. Damaged words that happen to be real words are not covered ("vanquish"
-became "vanish" in two texts the site does not show).
+checked in its sentence.
+4. Real words in the wrong place ("form attachment arises desire"), repaired as whole phrases. Only
+those found in the translations the site shows are covered ("vanquish" became "vanish" in two others).
 
 This restores the translators' wording; it does not change it. Only English texts are repaired.
 """
@@ -68,13 +69,20 @@ TYPO_REPAIRS: dict[str, str] = {
     "wok": "work", "worlda": "world",
 }
 
+# Adidevananda 1.47, 2.62 and 11.52
+PHRASE_REPAIRS: dict[str, str] = {
+    "threw aside his how and arrows": "threw aside his bow and arrows",
+    "form attachment arises desire": "from attachment arises desire",
+    "It it very hard to behold": "It is very hard to behold",
+}
+
 REPAIRS: dict[str, str] = {**QU_REPAIRS, **EB_REPAIRS, **TYPO_REPAIRS}
 
 _WORD = re.compile(r"[A-Za-z]+")
 
 
 def repair_words(text: str) -> tuple[str, int]:
-    """Return (repaired text, number of words repaired). Capitalisation of the first letter is kept."""
+    """Return (repaired text, number of repairs). Capitalisation of the first letter is kept."""
     count = 0
 
     def fix(match: re.Match) -> str:
@@ -86,4 +94,8 @@ def repair_words(text: str) -> tuple[str, int]:
         count += 1
         return replacement[0].upper() + replacement[1:] if word[0].isupper() else replacement
 
-    return _WORD.sub(fix, text), count
+    text = _WORD.sub(fix, text)
+    for damaged, fixed in PHRASE_REPAIRS.items():
+        count += text.count(damaged)
+        text = text.replace(damaged, fixed)
+    return text, count

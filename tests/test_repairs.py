@@ -35,6 +35,13 @@ def test_the_missing_eb_and_typing_errors_are_repaired():
         "fixing the gaze between the eyebrow, equalising the breaths", 2)
 
 
+def test_real_words_in_the_wrong_place_are_repaired_as_phrases():
+    # Adidevananda 2.62; "form" is right elsewhere, so the word alone must not change
+    assert repair_words("there arises attachment to them; form attachment arises desire") == (
+        "there arises attachment to them; from attachment arises desire", 1)
+    assert repair_words("Your infinite form on all sides") == ("Your infinite form on all sides", 0)
+
+
 def test_only_english_texts_are_repaired():
     record = {"_id": "BG1.1", "x": {"author": "A", "et": "eal vision", "ht": "eal"}}
     field_map = {("x", "et"): {"kind": "translation", "language": "en"},
