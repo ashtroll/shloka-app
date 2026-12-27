@@ -4,11 +4,12 @@ Two runs of evaluate_chat.py on the same questions are mixed without saying whic
 
   python scripts/make_marking_page.py evals/runs/chat__questions_direct.jsonl evals/runs/chat__questions_thinking.jsonl
 
-Writes md/replies_to_mark.html (open it in a browser) and md/replies_key.json (which guide wrote which; look only
-after marking). Both folders are private. The marks stay in the browser until they are copied.
+Writes md/replies_to_mark.html (open it in a browser) and md/replies_key_<page>.json (which guide wrote which; look only
+after marking). The folder is private. <page> is made from the replies, so a new page never opens with old marks. The marks stay in the browser until they are copied.
 """
 
 import argparse
+import hashlib
 import html
 import json
 import random
@@ -54,7 +55,7 @@ for (const card of cards) {
 }
 show();
 document.querySelector("#copy").addEventListener("click", async () => {
-  const text = "My marks for " + document.body.dataset.page + ":\\n" + cards.map((c) => c.dataset.n).filter((n) => saved[n]?.mark)
+  const text = "My marks for page " + document.body.dataset.page + ":\\n" + cards.map((c) => c.dataset.n).filter((n) => saved[n]?.mark)
     .map((n) => `${n} ${saved[n].mark}${saved[n].why ? ": " + saved[n].why : ""}`).join("\\n");
   try { await navigator.clipboard.writeText(text); document.querySelector("#done").textContent = "Copied. Paste it into the chat."; }
   catch { prompt("Copy this text:", text); }
@@ -86,6 +87,11 @@ def build_page(items: list[dict], name: str) -> str:
             f'<button id="copy" type="button">Copy my marks</button></div><script>{SCRIPT}</script></body></html>')
 
 
+def page_name(items: list[dict]) -> str:
+    """The same for the same replies: the browser keeps the marks under this name."""
+    return hashlib.sha256("\n".join(item["reply"] for item in items).encode()).hexdigest()[:6]
+
+
 def choose(runs: dict[str, list[dict]], count: int, seed: int) -> list[tuple[str, dict]]:
     """The same questions from every run where all replies were shown, then mixed up."""
     shown = {name: {(r["id"], r["turn"]): r for r in rows if r.get("status") == "ok"} for name, rows in runs.items()}
@@ -115,8 +121,9 @@ def main() -> int:
         cards = [service.get_verse(v) for v in dict.fromkeys(cited_ids(r["reply"]))]
         items.append({"person": asked[r["id"]][: r["turn"]], "reply": r["reply"],
                       "verses": [(c["reference"], c["translation"]["text"]) for c in cards if c and c["translation"]]})
-    args.out.write_text(build_page(items, args.out.stem), encoding="utf-8")
-    key = args.out.with_name(args.out.stem.replace("_to_mark", "") + "_key.json")
+    page = page_name(items)
+    args.out.write_text(build_page(items, page), encoding="utf-8")
+    key = args.out.with_name(f"{args.out.stem.replace('_to_mark', '')}_key_{page}.json")
     key.write_text(json.dumps({n: {"guide": name, "id": r["id"], "turn": r["turn"]} for n, (name, r) in enumerate(picked, 1)},
                               indent=1), encoding="utf-8")
     print(f"{len(items)} replies in {args.out}; which guide wrote which: {key}")
