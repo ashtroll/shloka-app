@@ -67,6 +67,27 @@ def test_verse_cards_use_display_translation_and_context():
     assert result["explanation_status"] == "disabled"
 
 
+def test_a_verse_shows_its_english_whoever_translated_it():
+    # Six Upanishads were on the site without their English because their translators were not on the preference list.
+    record = rec("MUU3.1.6", 3, 6, "", "Truth alone wins, not untruth.")
+    record["texts"][0].update(contributor_key="someone_new", author="Someone New")
+    card = AnswerService([record], fake_search([]), None).verse_card("MUU3.1.6")
+    assert card["translation"] == {"text": "Truth alone wins, not untruth.", "translator": "Someone New"}
+
+
+def test_every_usable_english_translation_in_the_library_is_shown():
+    from shloka.data.library import load_library
+    try:
+        records = load_library()
+    except FileNotFoundError:
+        pytest.skip("datasets not built")
+    service = AnswerService(records, fake_search([]), None)
+    hidden = [r["verse_id"] for r in records if service.display_translation(r) is None and any(
+        t["kind"] == "translation" and t["language"] == "en" and not t["is_placeholder"]
+        and t["license_status"] != "restricted" for t in r["texts"])]
+    assert hidden == []
+
+
 def test_restricted_translation_never_shown():
     result = service().answer("work")
     assert all("restricted" not in str(v["translation"]) for v in result["verses"])

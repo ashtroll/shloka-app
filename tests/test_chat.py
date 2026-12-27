@@ -319,3 +319,20 @@ def test_a_verse_the_student_named_stays_for_the_next_message():
     result = svc(model, scores=()).chat([user("My uncle quotes Gita 2.48 at me"), guide("How does that feel?"),
                                          user("Then why do people use it like that?")])
     assert "BG2.48" in [v["verse_id"] for v in result["verses"]]
+
+
+def test_a_long_guide_reply_does_not_break_the_next_message():
+    long_reply = "Your part is the work itself [BG2.47]. " * 80
+    model = ScriptedModel("That makes sense. What would you like to try first?")
+    result = svc(model).chat([user("I keep worrying about whether my exam went well"), guide(long_reply),
+                              user("Thank you, that helps me a lot with my studies")])
+    assert result["reply_status"] == "ok"
+
+
+def test_a_word_the_student_used_one_message_earlier_can_be_answered():
+    reply = "The verse speaks of qualities and actions, and never says caste comes from birth [BG2.47]. How did that land with you?"
+    history = [user("My family says the Gita teaches caste by birth"), guide("That sounds painful to hear."),
+               user("Everyone in my village believes it, so how can they all be wrong?")]
+    assert svc(ScriptedModel(reply)).chat(history)["reply_status"] == "ok"
+    # Without the student bringing it up, the word is still not allowed.
+    assert svc(ScriptedModel(reply)).chat([user("How should I choose my work in this life?")])["reply_status"] == "withheld"

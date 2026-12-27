@@ -30,6 +30,8 @@ NO_MATCH_MESSAGE = (
 )
 
 # Translation shown to users, in order of preference (DECISIONS.md D12: Adidevananda is cleanest).
+# A verse with none of these shows whichever usable translation it has, so a newly added scripture
+# is never left without its English.
 DISPLAY_PREFERENCE = ("adi", "siva", "gambir", "san", "purohit", "telang", "paramananda", "vivekananda", "dutt")
 # Verses from a scripture the student names, added to what the main search finds.
 NAMED_SCRIPTURE_VERSES = 3
@@ -145,7 +147,7 @@ class AnswerService:
             if t["kind"] == "translation" and t["language"] == "en" and not t["is_placeholder"]
             and t["license_status"] != "restricted"
         }
-        for key in ((prefer,) if prefer else ()) + DISPLAY_PREFERENCE:
+        for key in ((prefer,) if prefer else ()) + DISPLAY_PREFERENCE + tuple(usable):
             if key in usable:
                 return {"text": strip_verse_number(usable[key]["text"]), "translator": usable[key]["author"]}
         return None
@@ -301,9 +303,11 @@ class AnswerService:
         for turn in history:
             if turn["role"] not in ("user", "guide"):
                 raise ValueError("each message's role must be 'user' or 'guide'")
-            limit = self.settings.max_question_chars if turn["role"] == "user" else MAX_GUIDE_CHARS
-            if len(turn["content"]) > limit:
-                raise ValueError(f"a message is longer than {limit} characters")
+            if turn["role"] == "guide":
+                # The guide wrote it, not the student: shorten a long one instead of refusing their next message.
+                turn["content"] = drop_cut_off_ending(turn["content"][:MAX_GUIDE_CHARS])
+            elif len(turn["content"]) > self.settings.max_question_chars:
+                raise ValueError(f"a message is longer than {self.settings.max_question_chars} characters")
 
         latest = history[-1]["content"]
         # Safety reads every message from the student, not only the last: "I don't want to live"
@@ -346,8 +350,9 @@ class AnswerService:
             context = self._context(verses)
             messages = build_chat_messages(history, context, guidance_instruction(topic) if topic else None,
                                            loose=loose and bool(results), with_example=self.settings.chat_example)
+            # The bias check allows the word "caste" when the student used it, in this message or an earlier one.
             reply, status, problems = self._generate_checked(
-                messages, context, latest, conversation=True, quotable=user_turns, previous_reply=last_guide)
+                messages, context, "\n".join(user_turns), conversation=True, quotable=user_turns, previous_reply=last_guide)
         cited = cited_ids(reply) if reply else []
         # Show a card for every verse the reply cites, including one the model was shown on its retry
         # or took from the worked example.

@@ -88,17 +88,25 @@ def reference(verse_id: str) -> str:
 
 
 def named_verses(message: str) -> list[str]:
-    """Verse references in a student's message: "Gita 4.13", "verse 9.32", "BG 2:47",
-    "Katha Upanishad 1.2.3", "Ramayana 2.33.5". A bare "verse 9.32" means the Gita."""
+    """Verse references in a student's message: "Gita 4.13", "verse 9.32", "BG 2:47", "chapter 2 verse 47",
+    "2.47", "Katha Upanishad 1.2.3", "Ramayana 2.33.5". Without a scripture's name the Gita is meant,
+    and bare numbers count only when they are the whole message ("2.47?"), as they could be anything."""
     found: list[tuple[int, str]] = []
     for s in SCRIPTURES:
         names = "|".join(s.names + (s.prefix.lower(),))
         numbers = r"[.:]".join([r"(\d{1,3})"] * len(s.levels))
-        for m in re.finditer(rf"\b(?:{names})\s*(?:verse\s*|sutra\s*)?{numbers}\b", message, re.I):
+        for m in re.finditer(rf"\b(?:{names})[\s,]*(?:verse\s*|sutra\s*|sh?loka\s*)?{numbers}\b", message, re.I):
             found.append((m.start(), make_id(s, *(int(g) for g in m.groups()))))
     gita = BY_PREFIX["BG"]
-    for m in re.finditer(r"\b(?:verse|verses|shloka|sloka)\s*(\d{1,2})[.:](\d{1,3})\b(?![.:]\d)", message, re.I):
-        found.append((m.start(), make_id(gita, int(m.group(1)), int(m.group(2)))))
+    others = [s for s in scriptures_named(message) if s is not gita]
+    for m in re.finditer(r"\b(?:verses?|sh?lokas?)\s*(\d{1,2})[.:](\d{1,3})\b(?![.:]\d)"
+                         r"|\b(?:chapter|ch\.?|adhyaya?)\s*(\d{1,2})[\s,.:;-]*(?:and\s+)?"
+                         r"(?:verses?|v\.?|sh?lokas?|text)\s*(?:number\s*|no\.?\s*)?(\d{1,3})\b"
+                         r"|^\W*(\d{1,2})[.:](\d{1,3})\W*$", message, re.I):
+        chapter, verse = (int(g) for g in m.groups() if g is not None)
+        if m.group(3) and others:
+            continue  # "Katha Upanishad chapter 1 verse 3" is not a Gita verse
+        found.append((m.start(), make_id(gita, chapter, verse)))
     return list(dict.fromkeys(verse_id for _, verse_id in sorted(found)))  # in the order they were written
 
 

@@ -31,6 +31,16 @@ def test_reference_reads_like_a_book_reference():
     ("Yoga sutra 1.2 says yoga stills the mind; compare Gita 6.35", ["YS1.2", "BG6.35"]),
     ("Isha Upanishad 1 is my favourite", ["ISU1"]),
     ("What does Bhishma say in Mahabharata 12.110.10?", ["MB12.110.10"]),
+    ("What does chapter 2 verse 47 mean?", ["BG2.47"]),
+    ("Gita chapter 4, shloka 13 and Gita 9.32", ["BG4.13", "BG9.32"]),
+    ("explain Ch. 18 verse no. 66 please", ["BG18.66"]),
+    ("2.47?", ["BG2.47"]),
+    ("Gita shloka 2.47", ["BG2.47"]),
+    # numbers that are not verses
+    ("My GPA dropped from 3.41 to 2.47", []),
+    ("I woke at 2:47 again", []),
+    ("I am in chapter 2 of my life", []),
+    ("Katha Upanishad chapter 1 verse 3", []),
 ])
 def test_named_verses_across_scriptures(message, ids):
     assert named_verses(message) == ids
