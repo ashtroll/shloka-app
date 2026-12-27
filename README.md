@@ -17,10 +17,12 @@ no caste or gender bias added to the text, and no verses softened or removed.
 - Phase 2, search: semantic search (bge-base) with an evidence gate. Generated situation lines were tried
   and made search worse, so they are kept but not used. Gate (80% hit@5 on human labels) not yet met.
 - Phase 3, answers: grounded explanations from a self-hosted open-weight model
-  (Qwen3-4B-Thinking-2507, Apache 2.0; it reasons before answering), withheld if any citation, quote, speaker or bias check fails.
-  Crisis messages get a fixed verse and helplines, found by word patterns and, with a guide model that answers directly,
-  by the model itself (`python scripts/evaluate_crisis.py`). Possible signs add the helplines under the reply and keep
-  verses on death away. Questions about harming, cheating, cravings or envy get the verses where Krishna addresses them.
+  (Qwen3-4B-Instruct-2507, Apache 2.0), withheld if any citation, quote, speaker or bias check fails. The same model
+  picks the best verses from the search results.
+  Crisis messages get helplines and a fixed verse, found by word patterns and by the guide model itself
+  (`python scripts/evaluate_crisis.py`). Possible signs add the helplines under the reply. Nobody is offered a verse on
+  death before raising the subject. Questions about harming, cheating, cravings or envy get the verses where Krishna
+  addresses them.
 - Phase 4, API: done ([docs/api.md](docs/api.md)).
 - Phase 5, web: question page, verse pages, topic pages (`/topics/`), answer feedback; checked at phone width.
 - Phase 6, CI and Docker: tests run on every push; `Dockerfile` builds the app. Hosting not set up yet.
@@ -90,10 +92,11 @@ uvicorn shloka.api.main:app --port 8000          # then open http://127.0.0.1:80
 ```
 
 By default the app shows verses only. To add explanations, run our own model server
-(llama.cpp, vLLM or Ollama with `Qwen/Qwen3-4B-Thinking-2507`; its reasoning is stripped before checks) and set
+(llama.cpp, vLLM or Ollama with `Qwen/Qwen3-4B-Instruct-2507`) and set
 `SHLOKA_GENERATOR=openai`, `SHLOKA_LLM_URL` and `SHLOKA_MODEL`; or `SHLOKA_GENERATOR=local`
-on a machine with a GPU. All settings are listed in `src/shloka/api/main.py`. The project
-never sends questions to a third-party AI API.
+on a machine with a GPU (add `SHLOKA_4BIT=1` for a 6 GB card). A thinking model also works (its reasoning is stripped
+before the checks), but it is too slow to recognise a crisis or pick verses. All settings are listed in
+`src/shloka/api/main.py`. The project never sends questions to a third-party AI API.
 
 With Docker: `docker build -t shloka . && docker run -p 8000:8000 shloka`. The image holds the Gita only for now.
 Behind a hosting company's front server, set `FORWARDED_ALLOW_IPS` to that server's address (or `*` if nothing else can

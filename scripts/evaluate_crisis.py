@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from shloka import config
-from shloka.answer.generator import DEFAULT_DIRECT_MODEL, LocalTransformersGenerator, OpenAICompatibleGenerator
+from shloka.answer.generator import DEFAULT_LOCAL_MODEL, LocalTransformersGenerator, OpenAICompatibleGenerator
 from shloka.data.load import read_jsonl
 from shloka.safety.crisis import CRISIS, SUPPORT, ModelCrisisCheck, is_crisis
 
@@ -37,7 +37,7 @@ def ordinary_questions() -> list[dict]:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default=DEFAULT_DIRECT_MODEL)
+    parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL)
     parser.add_argument("--url", default=None, help="the model on OUR OpenAI-compatible server (vLLM, llama.cpp)")
     parser.add_argument("--4bit", dest="four_bit", action="store_true", help="load the model on this GPU in 4-bit")
     parser.add_argument("--posts", type=Path, default=None, help="private file of real posts; only counts are shown")

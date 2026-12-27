@@ -5,7 +5,7 @@ The guide's replies are fed back as history, exactly as the web page does, over 
 crisis check as the app. Writes evals/runs/chat__<label>.jsonl and prints transcripts for a human to judge:
 does the guide answer the actual argument, stay kind and firm, and teach only what the verses say?
 
-Run: python scripts/evaluate_chat.py [--model Qwen/Qwen3-4B-Instruct-2507] [--4bit]
+Run: python scripts/evaluate_chat.py [--model Qwen/Qwen3-4B-Thinking-2507] [--4bit]
      a fine-tuned guide: add --adapter <folder> --no-example --label trained
      a model on our own server: add --url http://127.0.0.1:8001 --workers 8
 """
@@ -92,7 +92,8 @@ def main() -> int:
     parser.add_argument("--url", default=None, help="use the model on OUR OpenAI-compatible server (vLLM) at this address")
     parser.add_argument("--no-example", action="store_true",
                         help="leave the worked example out of the prompt, as for a fine-tuned guide")
-    parser.add_argument("--rerank", action="store_true", help="the model re-sorts search results (SHLOKA_RERANK=1)")
+    parser.add_argument("--rerank", action=argparse.BooleanOptionalAction, default=None,
+                        help="the guide re-sorts search results (default: as in the app, yes unless it reasons first)")
     parser.add_argument("--quote-verses", action="store_true",
                         help="the guide quotes a verse and never retells it (SHLOKA_QUOTE_VERSES=1)")
     parser.add_argument("--probes", type=Path, default=PROBES, help="JSONL with 'turns', or 'query' for single questions")
@@ -109,14 +110,16 @@ def main() -> int:
     else:
         guide = LocalTransformersGenerator(args.model, max_new_tokens=args.max_new_tokens,
                                            load_in_4bit=args.four_bit, adapter=args.adapter)
+    answers_at_once = not reasons_first(guide.name)
+    rerank = answers_at_once if args.rerank is None else args.rerank
 
     def run(probe: dict) -> tuple[list[dict], str]:
         model = Recording(guide)  # one per conversation, so conversations can run at the same time
         settings = AnswerSettings(chat_example=not args.no_example, quote_only=args.quote_verses)
         service = AnswerService(records, main_search, model, settings,
                                 scripture_searches=on_request,
-                                reranker=ModelReranker(guide) if args.rerank else None,
-                                crisis_check=None if reasons_first(guide.name) else ModelCrisisCheck(guide))
+                                reranker=ModelReranker(guide) if rerank else None,
+                                crisis_check=ModelCrisisCheck(guide) if answers_at_once else None)
         return play(probe, service, model)
 
     rows = []

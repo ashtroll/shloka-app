@@ -11,9 +11,9 @@ import os
 import urllib.request
 from typing import Protocol
 
-DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Thinking-2507"  # Apache 2.0; ~8 GB fp16, ~3.3 GB in 4-bit. Beat the Instruct model on chat probes (D21)
-# The same model without the reasoning step, for jobs that need a quick answer (Apache 2.0, same size).
-DEFAULT_DIRECT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+# Apache 2.0; ~8 GB in fp16, ~3.3 GB in 4-bit. It answers at once, so the guide can also re-sort search results and
+# judge whether someone is at risk. Qwen3-4B-Thinking-2507 reasons first: about five times slower, and neither of these.
+DEFAULT_LOCAL_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 
 
 # transformers would otherwise download and run extra GPU code from the Hugging Face Hub at load

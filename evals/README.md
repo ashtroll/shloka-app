@@ -30,9 +30,10 @@ after looking at this list, so it can't show how well they do on new messages; r
 ## Test conversations
 
 `scripts/evaluate_chat.py` plays the conversations in `chat_probes.jsonl`, or single questions with
-`--probes ai_labelled_60.jsonl`, and stores every reply and rejected draft. `--rerank` lets the guide re-sort the search
-results. `--quote-verses` tests a guide that may only quote a verse, never retell it (`SHLOKA_QUOTE_VERSES=1`, off by
-default): a sentence that says in the guide's own words what Krishna teaches is sent back, and cut if it stays.
+`--probes ai_labelled_60.jsonl`, and stores every reply and rejected draft. `--no-rerank` stops the guide from
+re-sorting the search results. `--quote-verses` tests a guide that may only quote a verse, never retell it
+(`SHLOKA_QUOTE_VERSES=1`, off by default): a sentence that says in the guide's own words what Krishna teaches is sent
+back, and cut if it stays.
 
 ## Marking replies by hand
 
