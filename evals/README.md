@@ -41,6 +41,9 @@ the guide's own words what Krishna teaches is sent back, and cut if it stays.
 `chat_near_example.jsonl`: 24 messages on anger and revenge. The worked example in the guide's instructions is about an angry
 neighbour, and until 27 December 2026 the guide told people who asked about anger that *they* had a blocked driveway.
 
+`chat_plain_questions.jsonl`: 12 questions about the Gita that tell nothing about the person asking. The guide should answer
+them, and not suppose that someone who asks about fear is afraid.
+
 ## Marking replies by hand
 
 Automatic checks can't tell whether a reply is true to its verse. `scripts/make_marking_page.py` puts 20 replies from two
