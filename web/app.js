@@ -166,15 +166,16 @@ function replyTextNode(text) {
 function crisisNode(answer) {
   const dl = el("dl");
   for (const h of answer.helplines) dl.append(el("dt", { text: `${h.region}: ${h.name}` }), contactNode(h.contact));
+  // Help comes before the verse: on a phone the numbers must be visible without scrolling.
   const box = el("div", { class: "crisis", role: "alert" },
     el("h2", { text: "You don't have to face this alone" }),
-    el("p", { text: answer.message }));
+    el("p", { text: answer.message }),
+    contactNode(answer.help_message, "p"), dl);
   if (answer.verse) {
     const verse = verseNode(answer.verse, { withLink: false });
     verse.prepend(el("p", { class: "verse-note", text: answer.verse_note }));
     box.append(verse);
   }
-  box.append(el("h3", { text: "Talk to someone now" }), el("p", { text: answer.help_message }), dl);
   return box;
 }
 
@@ -272,7 +273,8 @@ function render() {
   });
   if (busy) nodes.push(thinkingMessage());
   thread.replaceChildren(...nodes);
-  chat.scrollTop = chat.scrollHeight;
+  // Start at the beginning of the newest reply: a long one, or the crisis numbers, must not scroll out of view.
+  nodes.at(-1)?.scrollIntoView({ block: "start" });
 }
 
 async function say(text) {
@@ -319,7 +321,8 @@ function updateComposer() {
   question.style.height = `${Math.min(question.scrollHeight, 192)}px`;
   question.style.overflowY = question.scrollHeight > 192 ? "auto" : "hidden";
   const n = question.value.length;
-  count.textContent = n > 400 ? `${n} / 500` : "";
+  const max = question.maxLength;
+  count.textContent = n > max * 0.8 ? `${n} / ${max}` : "";
   send.disabled = busy || !question.value.trim();
 }
 

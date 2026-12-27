@@ -34,7 +34,7 @@ latest reply that has it.
 **`no_match`**: `{"type": "no_match", "message": "...", "verses": [], "support": null}`
 
 **`crisis`**: `{"type": "crisis", "message": "...", "verse": VerseCard | null, "verse_note": "...", "help_message": "...", "helplines": [{"region", "name", "contact"}]}`
-Show in this order: message, the verse with its note, then help_message and every helpline. The verse is
+Show in this order: message, help_message and every helpline, then the verse with its note. The verse is
 always BG2.14 (hand-chosen; never from search or a model), and there is never an AI explanation.
 
 ## `GET /api/verses/{verse_id}`
@@ -94,7 +94,7 @@ each time; the server stores nothing and never logs the text.
 
 Request: `{"messages": [{"role": "user", "content": "..."}, {"role": "guide", "content": "..."}, ...]}`,
 oldest first, ending with the student's message. At most 40 messages; a student message is at most
-500 characters; a longer guide message than 2000 is shortened. Send back the guide's `reply` text as `role: "guide"`;
+2000 characters; a longer guide message than 2000 is shortened. Send back the guide's `reply` text as `role: "guide"`;
 leave out turns that had no reply.
 
 Response (`type: "reply"`):

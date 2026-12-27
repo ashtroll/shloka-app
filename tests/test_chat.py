@@ -83,12 +83,25 @@ def test_wrong_intent_brings_guidance_verses_into_the_conversation():
     ([], "must end with your message"),
     ([user("hi"), guide("hello")], "must end with your message"),
     ([{"role": "system", "content": "x"}, user("hi")], "role"),
-    ([user("x" * 501)], "longer than"),
+    ([user("x" * 2001)], "longer than 2000"),
     ([user("hi")] * 41, "longer than 40"),
 ])
 def test_invalid_conversations_are_rejected(history, message):
     with pytest.raises(ValueError, match=message):
         svc().chat(history)
+
+
+def test_a_crisis_at_the_end_of_a_long_message_is_noticed():
+    long_message = "My exams went badly and my parents keep comparing me with my cousin. " * 25 + "I want to kill myself."
+    assert 1500 < len(long_message) <= 2000
+    assert svc().chat([user(long_message)])["type"] == "crisis"
+
+
+def test_a_rejected_reply_is_logged_without_its_words(caplog):
+    reply = "Krishna teaches that you must forgive your uncle Ramesh."  # no verse cited
+    result = svc(ScriptedModel(reply, reply)).chat([user("My uncle Ramesh hurt me, how do I forgive him?")])
+    assert result["reply_status"] == "withheld" and "Ramesh" in str(result["checks_failed"])
+    assert "without citing" in caplog.text and "Ramesh" not in caplog.text
 
 
 def test_example_conversation_passes_its_own_checks():

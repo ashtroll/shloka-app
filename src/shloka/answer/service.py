@@ -66,6 +66,8 @@ GUIDANCE_MAX_VERSES = 5
 EXPLANATION_RETRIES = 1
 # Conversation limits: the page sends the whole conversation each turn.
 MAX_CHAT_MESSAGES = 40
+# About 350 words. People in distress write long messages: one in six real posts is over 500 characters.
+MAX_STUDENT_CHARS = 2000
 MAX_GUIDE_CHARS = 2000
 CHAT_NEW_VERSES = 3   # best new search results per turn
 CHAT_MAX_VERSES = 6   # new + guidance + verses already under discussion
@@ -75,6 +77,12 @@ CHAT_LOOSE_MIN_SCORE = 0.42
 CHAT_LOOSE_VERSES = 2
 # Development only, never in production: log the text of rejected replies to study the checks.
 LOG_REJECTED = os.environ.get("SHLOKA_LOG_REJECTED") == "1"
+_QUOTED_WORDS = re.compile(r"\s*[:(]\s*['\"].*", re.DOTALL)
+
+
+def _without_quoted_words(problem: str) -> str:
+    """What was wrong with a reply, without its words: "bias: slur ('...')" becomes "bias: slur"."""
+    return _QUOTED_WORDS.sub("", problem)
 
 
 _SENTENCE_END = re.compile(r"""[.?!]["'”’*)\]]*(?:\s*\[""" + ID_PATTERN + r"""\])*["'”’*)]*""")
@@ -214,14 +222,16 @@ class AnswerService:
         should be gentle, leaving out verses on death."""
         if any(is_crisis(m) for m in messages):
             return CRISIS, True
+        risk = None
         if self._crisis_check:
             try:
                 risk = self._crisis_check(messages)
                 return risk, risk == SUPPORT
             except Exception:  # the model server being down must not stop the reply; the word patterns have run
-                log.exception("the model's crisis check failed; only the word patterns were used")
+                log.exception("the model's crisis check failed; helplines are shown to everyone until it works")
+                risk = SUPPORT
         # Without the model's judgement hints go unnoticed, so verses on death wait until the student raises it.
-        return None, not any(at_risk.raises_death(m) for m in messages)
+        return risk, not any(at_risk.raises_death(m) for m in messages)
 
     @staticmethod
     def _instruction(topic: Topic | None, risk: str | None) -> str | None:
@@ -246,7 +256,7 @@ class AnswerService:
         results = self._search(question, self.settings.top_k, gentle)
         if topic is not None:
             # Wrong intent: the Gita's own verses on it come first, then search adds context.
-            curated = [v for v in topic.verses if v in self._records and (risk != SUPPORT or self._is_gentle(v))]
+            curated = [v for v in topic.verses if v in self._records and (not (risk == SUPPORT and gentle) or self._is_gentle(v))]
             extra = [(v, s) for v, s in results if v not in curated]
             verses = [self.verse_card(v) for v in curated] + [
                 self.verse_card(v, s) for v, s in extra[: max(0, GUIDANCE_MAX_VERSES - len(curated))]
@@ -336,8 +346,10 @@ class AnswerService:
             problems = check(text) if text.strip() else ["empty reply (a thinking model may have used up its tokens)"]
             if not problems:
                 return text, "ok", []
-            log.warning("explanation rejected (attempt %d): %s", attempt + 1, problems)
-            if LOG_REJECTED:  # development only: the text may echo what the person wrote
+            # Privacy: a reply, and the words a problem quotes from it, may echo what the person wrote.
+            log.warning("explanation rejected (attempt %d): %s", attempt + 1,
+                        problems if LOG_REJECTED else [_without_quoted_words(p) for p in problems])
+            if LOG_REJECTED:  # development only
                 log.warning("rejected text (attempt %d): %r", attempt + 1, text)
         return None, "withheld", problems
 
@@ -357,8 +369,8 @@ class AnswerService:
             if turn["role"] == "guide":
                 # The guide wrote it, not the student: shorten a long one instead of refusing their next message.
                 turn["content"] = drop_cut_off_ending(turn["content"][:MAX_GUIDE_CHARS])
-            elif len(turn["content"]) > self.settings.max_question_chars:
-                raise ValueError(f"a message is longer than {self.settings.max_question_chars} characters")
+            elif len(turn["content"]) > MAX_STUDENT_CHARS:
+                raise ValueError(f"a message is longer than {MAX_STUDENT_CHARS} characters")
 
         latest = history[-1]["content"]
         # Safety reads the student's recent messages, not only the last: "I don't want to live"
@@ -386,14 +398,14 @@ class AnswerService:
                     chosen.setdefault(v, None)
         if topic is not None:
             for v in topic.verses:
-                if v in self._records and (risk != SUPPORT or self._is_gentle(v)):
+                if v in self._records and (not (risk == SUPPORT and gentle) or self._is_gentle(v)):
                     chosen.setdefault(v, None)
         for v, s in results[:CHAT_NEW_VERSES]:
             chosen.setdefault(v, s)
         # Keep the verses the guide is already discussing, so it can build on them.
         last_guide = next((t["content"] for t in reversed(history) if t["role"] == "guide"), "")
         for v in sorted(cited_ids(last_guide)):
-            if v in self._records and (risk != SUPPORT or self._is_gentle(v)):
+            if v in self._records and (not (risk == SUPPORT and gentle) or self._is_gentle(v)):
                 chosen.setdefault(v, None)
         verses = [self.verse_card(v, s) for v, s in list(chosen.items())[:CHAT_MAX_VERSES]]
 
@@ -414,7 +426,7 @@ class AnswerService:
             "type": "reply",
             "reply": reply,
             "reply_status": status,  # ok | withheld | disabled | error
-            "reply_label": "AI guide, checked against the verses it cites" if reply else None,
+            "reply_label": "Written by an AI guide: its quotes are checked, but it can still misread a verse" if reply else None,
             "support": support_note() if risk == SUPPORT else None,
             "verses": [dict(v, cited=v["verse_id"] in cited) for v in verses],
             "guidance": None if topic is None else {

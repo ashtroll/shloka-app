@@ -110,11 +110,14 @@ def test_the_check_reads_the_students_recent_messages_oldest_first():
     assert seen == [["second", "third"]]
 
 
-def test_a_failing_model_never_stops_the_reply():
-    svc = AnswerService(RECORDS, fake_search([("BG2.47", 0.8)]), ScriptedModel("What happened?"),
+def test_when_the_model_fails_the_reply_still_comes_and_everyone_sees_the_helplines():
+    svc = AnswerService(WITH_DEATH, fake_search(DEATH_FIRST), ScriptedModel("What happened?"),
                         crisis_check=ModelCrisisCheck(Answers(RuntimeError("server down"))))
     result = svc.chat([user(HINT)])
-    assert result["reply"] == "What happened?" and result["support"] is None
+    assert result["reply"] == "What happened?" and result["support"]["helplines"]
+    assert [v["verse_id"] for v in result["verses"]] == ["BG2.47"]
+    asked = svc.chat([user("What happens to the soul after we die?")])
+    assert asked["support"] and "BG8.5" in [v["verse_id"] for v in asked["verses"]]
 
 
 # --- verses and tone for someone who may be at risk ---

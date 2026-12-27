@@ -206,6 +206,8 @@ a.cite:hover { background: var(--peacock); color: var(--paper); }
 }
 @keyframes pulse { 50% { opacity: 1; } }
 
+.msg { scroll-margin-top: 5rem; }  /* keeps the end of the question in view above the reply */
+.msg.crisis { background: none; border: 0; padding: 0; }  /* the frame is on the box inside */
 .msg.crisis .body .crisis { margin: 0; }
 .msg .error { margin: 0; }
 

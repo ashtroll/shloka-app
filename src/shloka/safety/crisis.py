@@ -99,7 +99,7 @@ HELPLINES = [
     ("Australia", "Lifeline", "13 11 14"),
 ]
 
-CRISIS_MESSAGE = "It sounds like you're in a lot of pain right now. You don't have to carry this alone."
+CRISIS_MESSAGE = "It sounds like there is a lot of pain right now."
 
 # One fixed, hand-chosen verse: never chosen by search or written by a model. Search could
 # surface verses on the soul outliving the body (2.20, 2.22) that a person in crisis might
@@ -112,9 +112,10 @@ CRISIS_VERSE_NOTE = (
     "forward and wanted to give up. What you are feeling is real, and it will not stay this way."
 )
 SUPPORT_MESSAGE = "If this ever feels like too much to carry alone, you can talk to a real person, any time:"
+# Short, so that the numbers fit on a small phone's first screen.
 HELP_MESSAGE = (
-    "Please reach out to someone right now: a crisis line, a doctor, or a person you trust. "
-    "If you are in immediate danger, call your local emergency number."
+    "In danger, hurt, or taken something? Call 112 (India, Ireland), 911 (US, Canada), 999 (UK) or 000 (Australia) now. "
+    "To talk to someone, day or night, about yourself or someone else:"
 )
 
 

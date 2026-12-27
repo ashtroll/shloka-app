@@ -6,7 +6,7 @@ Scriptures so far: the Bhagavad Gita, the Isha, Katha, Kena, Mundaka, Prashna, A
 Mandukya, Taittiriya and Chandogya Upanishads,
 Patanjali's Yoga Sutras, the Valmiki Ramayana and the Mahabharata. Every translation is by an Indian translator; see the table below.
 
-Answers are grounded in retrieved verses only; the product never invents scripture.
+Answers use retrieved verses only, and quotations are checked word for word. A paraphrase can still misread a verse; making those reliable is the main work now.
 Translations and explanations follow a public [translation policy](docs/translation_policy.md):
 no caste or gender bias added to the text, and no verses softened or removed.
 

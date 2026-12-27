@@ -149,7 +149,7 @@ def test_bad_questions_rejected(question):
         service().answer(question)
 
 
-def test_crisis_shows_fixed_verse_then_helplines():
+def test_crisis_gives_the_helplines_and_one_fixed_verse():
     records = RECORDS + [rec("BG2.14", 2, 14, "Krishna", "They come and go. Endure them.")]
     records[-1]["texts"].append({
         "contributor_key": "siva", "author": "Swami Sivananda", "kind": "translation", "language": "en",
@@ -164,7 +164,7 @@ def test_crisis_shows_fixed_verse_then_helplines():
     assert result["type"] == "crisis"
     assert result["verse"]["verse_id"] == "BG2.14"
     assert result["verse"]["translation"]["translator"] == "Swami Sivananda"
-    assert result["verse_note"] and result["help_message"]
+    assert result["verse_note"] and all(n in result["help_message"] for n in ("112", "911", "999", "000"))
     assert result["helplines"]
     assert "explanation" not in result
 
